@@ -231,6 +231,8 @@ define('WEB_FOOT_MENU', 'www1_217');
 define('WEB_FOOT_PARENT', 'www1_196');
 define('WEB_FOOT_COLUMNS', 'www1_218');
 define('WEB_FOOT_LOGOS', 'www1_227');
+define('WEB_HEADER_LOGO', 'www1_227');
+define('WEB_FOOT_LOGO', 'www1_228');
 
 /*define('WEB_MENU_FOOTER', [
     'contact',

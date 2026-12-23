@@ -95,6 +95,7 @@ class page
 
     # root
     public $web_root = null;
+    public $web_header_logo = null;
 
     /**
      * __CONSTRUCT

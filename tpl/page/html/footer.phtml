@@ -18,14 +18,11 @@ if (!function_exists('footer_link_name')) {
         return $networks[$host] ?? $host;
     }
 }
-$images = null;
-if ($this->web_foot->identify_image != null) {
-    $images = json_decode($this->web_foot->identify_image, true);
-}
+$images = json_decode(isset($this->web_foot->identify_image) ? $this->web_foot->identify_image : '', true);
 if (is_array($images) && count($images) > 0) {
-    $image = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.svg', $images[0]));
+    $image = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.png', $images[0]));
     if(count($images) > 1) {
-        $image2 = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.svg', $images[1]));
+        $image2 = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.png', $images[1]));
     }
 } else {
     $image = __WEB_ROOT_WEB__.'/assets/img/logo-mupreva.png';
@@ -35,14 +32,14 @@ if (is_array($images) && count($images) > 0) {
         <div class="wrapper">
             <div class="columns is-multiline is-size-6 is-justify-content-space-between mb-6">
                 <div class="column is-full-tablet is-one-fifth-widescreen is-2-fullhd has-text-centered-tablet has-text-left-widescreen flow--l">
-                    <img src="<?php echo $image ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="110" class="is-block">
+                    <img src="<?php echo $image ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="61" class="is-block">
                     <?php if (isset($image2)): ?>
-                        <img src="<?php echo $image2 ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="110" class="is-block">
+                        <img src="<?php echo $image2 ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="61" class="is-block">
                     <?php endif ?>
                 </div>
 
                 <?php foreach ($this->web_foot_columns as $column) :
-                    if ($column->parent != WEB_FOOT_COLUMNS) {
+                    if ($column->parent != WEB_FOOT_COLUMNS || $column->term_id === WEB_FOOT_LOGO) {
                         continue;
                     }
                 ?>
