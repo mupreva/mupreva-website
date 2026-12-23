@@ -48,7 +48,7 @@ $csp = [
     "font-src 'self' data:",
     "media-src 'self' blob: " . __WEB_MEDIA_ENGINE_URL__,
     "connect-src 'self' " . __WEB_MEDIA_ENGINE_URL__ . " https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
-    "frame-src 'self' " . __WEB_MEDIA_ENGINE_URL__,
+    "frame-src 'self' " . __WEB_MEDIA_ENGINE_URL__ . " https://maps.google.com https://www.google.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
