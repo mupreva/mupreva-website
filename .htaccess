@@ -51,3 +51,10 @@
     RewriteRule ^(.*)$ web_app/web/$1 [NS,L]
 
 </IfModule>
+
+# activar php-fpm a l'obrador
+<ifDefine testserver>
+    <FilesMatch \.php$>
+        SetHandler "proxy:unix:/run/php/php8.4-fpm.sock|fcgi://localhost"
+    </FilesMatch>
+</ifDefine>

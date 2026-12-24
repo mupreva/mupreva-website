@@ -157,61 +157,6 @@ class common
 
 
     /**
-     * DATE_TO_OBJECT
-     * Get date info in current lang (day of week etc.)
-     * @param object $request_options
-     * @return object $date_obj
-     */
-    public static function date_to_object($request_options)
-    {
-
-        $options = new stdClass();
-        $options->date          = false;
-        $options->lang          = WEB_CURRENT_LANG_CODE;
-        $options->set_locale = true;
-        foreach ($request_options as $key => $value) {
-            if (property_exists($options, $key)) $options->$key = $value;
-        }
-
-        if ($options->date === false) {
-            return false;
-        }
-
-        if ($options->set_locale === true) {
-            switch ($options->lang) {
-                case 'lg-spa':
-                    setlocale(LC_ALL, 'es_ES.utf8');    // For Linux
-                    setlocale(LC_TIME, 'es_ES');
-                    break;
-                case 'lg-vlca':
-                    setlocale(LC_ALL, 'ca_ES.utf8');    // For Linux
-                    setlocale(LC_TIME, 'ca_ES');
-                    break;
-                default:
-                    # code...
-                    break;
-            }
-        }
-
-        # Parse date
-        $date_time = strtotime($options->date);
-
-        $date_obj = new stdClass();
-        $date_obj->day_name         = utf8_encode(strftime("%A", $date_time)); // Optional: utf8_encode()
-        $date_obj->day_name_abb     = utf8_encode(strftime("%a", $date_time));
-        $date_obj->day_of_week         = utf8_encode(strftime('%u', $date_time));
-        $date_obj->day_of_month        = utf8_encode(strftime("%e", $date_time));
-        $date_obj->month_name         = utf8_encode(strftime("%B", $date_time));
-        $date_obj->month_name_abb     = utf8_encode(strftime("%b", $date_time));
-        $date_obj->year             = utf8_encode(strftime("%Y", $date_time));
-        $date_obj->source             = $options->date;
-
-        return $date_obj;
-    } //end date_to_object
-
-
-
-    /**
      * GET_BASE_LINKS
      * @return string $base_links
      */
@@ -534,23 +479,6 @@ function encodeURIComponent($str)
 }
 
 
-
-/**
- * ARRAY_FIND
- * Equivalent of javascript find
- */
-function array_find($xs, $f)
-{
-
-    if (is_array($xs)) {
-        foreach ($xs as $x) {
-            if (call_user_func($f, $x) === true)
-                return $x;
-        }
-    }
-
-    return null;
-}//end find
 
 function parseAreaName($area_name) {
     $param = null;

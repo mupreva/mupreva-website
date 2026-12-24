@@ -76,15 +76,10 @@ class json_web_data
 
         #
         # REQUEST CONTENT TO SERVER
-        $request_helper = 'curl';    # curl | http_post | file_get_contents
+        $request_helper = 'curl';    # curl | file_get_contents
         switch ($request_helper) {
             case 'curl':
                 $dedalo_data_file     = self::file_get_contents_curl($url_base, $fields_pairs, $fields_string);
-                break;
-            case 'http_post':
-                $response            = self::http_post($url, $fields);
-                $headers            = $response['headers'];
-                $dedalo_data_file    = $response['content'];
                 break;
             case 'file_get_contents':
             default:
@@ -213,36 +208,8 @@ class json_web_data
         //execute post
         $result = curl_exec($ch);
 
-        //close connection
-        curl_close($ch);
-
         return $result;
     } //end file_get_contents_curl
-
-
-
-    /**
-     * HTTP_POST
-     *	Make an HTTP POST request and return the response content and headers
-     *	@param string $url    url of the requested script
-     *	@param array $data    hash array of request variables
-     *	@return returns a hash array with response content and headers in the following form:
-     *    array ('content'=>'my string JSON data'
-     *          ,'headers'=>array ('HTTP/1.1 200 OK', 'Connection: close', ...)
-     *          )
-     */
-    public static function http_post($url, $data)
-    {
-
-        $data_url = http_build_query($data);
-        $data_len = strlen($data_url);
-
-        return array(
-            'content' => file_get_contents($url, false, stream_context_create(array('http' => array(
-                'method' => 'POST', 'header' => "Connection: close\r\nContent-Length: $data_len\r\nContent-Type: application/x-www-form-urlencoded\r\n", 'content' => $data_url
-            )))), 'headers' => $http_response_header
-        );
-    } //end http_post
 
 
 

@@ -101,7 +101,6 @@ class page
      * __CONSTRUCT
      * @param object $reference_page
      *	Used to avoid reload know setup data in portal resolutions, etc.
-     * @return bool true
      */
     public function __construct($reference_page = false)
     {
@@ -122,7 +121,6 @@ class page
             $this->status = 'initied';
         }
 
-        return true;
     } //end __construct()
 
 
