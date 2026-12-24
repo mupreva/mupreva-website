@@ -1256,7 +1256,11 @@ class page
             # Add url to final header render
             page::$css_ar_url[] = __WEB_TEMPLATE_WEB__ . '/' . $template_name . '/css/' . $template_name . CSS_SUFFIX . '.css';
         }
-        page::$js_ar_url[]  = __WEB_TEMPLATE_WEB__ . '/' . $template_name . '/js/'  . $template_name . JS_SUFFIX . '.js';
+        # Not every template has its own js file
+        $template_js = '/' . $template_name . '/js/' . $template_name . JS_SUFFIX . '.js';
+        if (file_exists(__WEB_TEMPLATE_PATH__ . $template_js)) {
+            page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . $template_js;
+        }
 
         #
         # TEMPLATE_HTML

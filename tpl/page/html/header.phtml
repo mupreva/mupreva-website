@@ -11,7 +11,7 @@ if (is_array($images) && count($images) > 0) {
 } else {
     $image = __WEB_ROOT_WEB__.'/assets/img/ico-logo-mupreva.png';
 }
-$logo_img = '<img src="'.$image.'" alt="'.htmlspecialchars($this->web_root->title).'" width="236" height="45" class="is-block">';
+$logo_img = '<img src="'.$image.'" alt="'.htmlspecialchars($this->web_root->title).'" class="is-block">';
 ?>
         <div class="wrapper is-flex is-justify-content-space-between">
             <?php if ($this->area_name === 'main_home') : ?>

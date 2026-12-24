@@ -8,20 +8,13 @@ define('BASE_LINKS', $base_links);
 
 // css
 page::$css_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/css/app.css';
-//page::$css_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/css/page.css';
 
 
 // js
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/app.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.min.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.dropotron.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.scrolly.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.scrollex.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/lib/lz-string/lz-string.min.js';
 
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/browser.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/breakpoints.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/util.js';
 //app-min
 //page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/app-min.js';
 page::$js_ar_url[] = __WEB_ROOT_WEB__ . '/' . WEB_APP_DIR . '/common/js/common.js';
@@ -35,7 +28,6 @@ page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/page.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/render_page.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/data.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/data_export.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/video_player.js';
 
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/api.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/modules.js';
