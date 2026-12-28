@@ -480,6 +480,26 @@ function encodeURIComponent($str)
 
 
 
+/**
+ * ARRAY_FIND
+ * Polyfill for PHP < 8.4. Since PHP 8.4 the native function is used
+ * Returns the first element for which the callback returns true, or null
+ */
+if (!function_exists('array_find')) {
+    function array_find(array $array, callable $callback): mixed
+    {
+        foreach ($array as $key => $value) {
+            if ($callback($value, $key)) {
+                return $value;
+            }
+        }
+
+        return null;
+    }
+}
+
+
+
 function parseAreaName($area_name) {
     $param = null;
     $url = $area_name;
