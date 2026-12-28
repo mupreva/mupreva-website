@@ -486,7 +486,7 @@ function encodeURIComponent($str)
  * Returns the first element for which the callback returns true, or null
  */
 if (!function_exists('array_find')) {
-    function array_find(array $array, callable $callback): mixed
+    function array_find(array $array, callable $callback)
     {
         foreach ($array as $key => $value) {
             if ($callback($value, $key)) {
