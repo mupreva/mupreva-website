@@ -4,15 +4,9 @@
 
 
 // css
-page::$css_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/lib/leaflet/leaflet.css';
-page::$css_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/lib/leaflet/markercluster/MarkerCluster.css';
 
 
 // js
-page::$js_ar_url[]    = __WEB_TEMPLATE_WEB__ . '/assets/lib/leaflet/leaflet.js';
-page::$js_ar_url[]    = __WEB_TEMPLATE_WEB__ . '/assets/lib/leaflet/markercluster/leaflet.markercluster.js';
-page::$js_ar_url[]    = __WEB_TEMPLATE_WEB__ . '/assets/lib/browser-report/browser-report-min.js';
-page::$js_ar_url[]    = __WEB_TEMPLATE_WEB__ . '/' . $cwd . '/js/item_row' . JS_SUFFIX . '.js';
 
 
 // viewerjs

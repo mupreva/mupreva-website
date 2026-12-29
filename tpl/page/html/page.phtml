@@ -7,7 +7,7 @@ $cwd        = basename($base_path); # Current dir name
 require($base_path . '/' . $cwd . '.php');
 ?>
 <!DOCTYPE html>
-<html class="no-js">
+<html class="no-js" lang="<?php echo json_decode(WEB_AR_LANGS)->{WEB_CURRENT_LANG_CODE}->lang ?>">
 
 <head>
     <meta charset="UTF-8">
@@ -40,7 +40,6 @@ require($base_path . '/' . $cwd . '.php');
     <link rel="icon" type="image/png" href="<?php echo __WEB_ROOT_WEB__ ?>/favicons/favicon-96x96.png" sizes="96x96">
     <link rel="icon" type="image/png" href="<?php echo __WEB_ROOT_WEB__ ?>/favicons/android-chrome-192x192.png" sizes="192x192">
     <link rel="icon" type="image/png" href="<?php echo __WEB_ROOT_WEB__ ?>/favicons/favicon-16x16.png" sizes="16x16">
-    <link rel="manifest" href="<?php echo __WEB_ROOT_WEB__ ?>/favicons/manifest.json">
     <link rel="mask-icon" href="<?php echo __WEB_ROOT_WEB__ ?>/favicons/safari-pinned-tab.svg" color="#0f7591">
     <meta name="msapplication-TileColor" content="#da532c">
     <meta name="msapplication-TileImage" content="<?php echo __WEB_ROOT_WEB__ ?>/favicon/mstile-144x144.png">
@@ -52,7 +51,7 @@ require($base_path . '/' . $cwd . '.php');
                     echo __WEB_TEMPLATE_WEB__ . '/page/js/environment.js.php';
                     ?>"></script>
     <script>
-        WEB_AREA = '<?php echo $this->area_name ?>';
+        WEB_AREA = <?php echo json_encode($this->area_name, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>;
         IS_PRODUCTION = <?php echo json_encode(IS_PRODUCTION) ?>
     </script>
     <?php include $base_path . '/html/google_analytics.inc' ?>

@@ -1,11 +1,23 @@
 <?php
+ini_set('display_errors', 1);
+
 // Version. Important!
 $version = "1.0.8"; // 29-00-2021
 
+// security headers. Prevent clickjacking (only same origin can frame this page)
+header('X-Frame-Options: SAMEORIGIN');
 
 // area_name check get var
 if (!isset($_GET['area_name'])) {
     exit("Sorry, bad url requested. Please, review your rewrite config");
+}
+
+// get vars. Only plain strings are accepted (rejects arrays like 'area_name[]=x')
+foreach ($_GET as $get_value) {
+    if (!is_string($get_value)) {
+        http_response_code(400);
+        die("Ops.. Invalid request!");
+    }
 }
 
 
@@ -24,6 +36,25 @@ if (!empty($ar_output[2])) {
 // include config file
 $site_safe_path = dirname(dirname(dirname($_SERVER["SCRIPT_FILENAME"]))) . '/tpl/config/config.php';
 include($site_safe_path);
+
+// security headers. Content Security Policy
+// 'unsafe-inline' is required by the inline <script> blocks of the templates (tpl/*/html/*.phtml)
+// img-src allows any https source because of the map tile providers (OSM, maptiler, arcgis...)
+$csp = [
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://pre-matomo.dival.es https://matomo.dival.es",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    "media-src 'self' blob: " . __WEB_MEDIA_ENGINE_URL__,
+    "connect-src 'self' " . __WEB_MEDIA_ENGINE_URL__ . " https://www.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
+    "frame-src 'self' " . __WEB_MEDIA_ENGINE_URL__ . " https://maps.google.com https://www.google.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'self'"
+];
+header('Content-Security-Policy: ' . implode('; ', $csp));
 
 
 

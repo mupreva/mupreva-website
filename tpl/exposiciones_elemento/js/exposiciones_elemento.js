@@ -34,7 +34,7 @@ var item = {
         // load and render
         self.load_data({}).then(function (response) {
             if (!response.result || response.result.length < 1) {
-                self.target.innerHTML = `<div class="not_found">Sorry, record not available (${self.section_id})</div>`;
+                self.target.innerHTML = `<div class="not_found">${tstring.record_not_available} (${self.section_id})</div>`;
                 console.warn("self.target:", self.target);
                 return;
             }
@@ -42,7 +42,28 @@ var item = {
             const data = page.parse_list_data(response.result);
             const row = data[0] || null;
 
-            const parsedRelatedData = common.parseJsonArray(row.related_data).map(el => el.replaceAll('activity1_', ''));
+            // related_data ex: ["activity1_730","exhibition1_38"] -> ids agrupats per taula
+            const related_tables = {
+                activity: { table: "activities", tpl: "act" },
+                exhibition: { table: "exhibitions", tpl: "exp" },
+            };
+            const ids_by_type = {};
+            common.parseJsonArray(row.related_data).forEach(function (item) {
+                if (typeof item !== "string") {
+                    return;
+                }
+                const type = item.split("_")[0].replace(/\d+$/, "");
+                const id = parseInt(item.split("_").pop());
+                if (!related_tables[type] || isNaN(id)) {
+                    return;
+                }
+                if (type === "exhibition" && id == row.section_id) {
+                    return;
+                }
+                ids_by_type[type] = ids_by_type[type] || [];
+                ids_by_type[type].push(id);
+            });
+            const parsedRelatedData = Object.keys(ids_by_type);
 
             const renderPage = function () {
                 self.render({
@@ -56,27 +77,35 @@ var item = {
             };
 
             if (parsedRelatedData.length > 0) {
-                data_manager.request({
-                    body: {
-                        dedalo_get: "records",
-                        db_name: page_globals.WEB_DB,
-                        table: "activities",
-                        ar_fields: ["*"],
-                        lang: page_globals.WEB_CURRENT_LANG_CODE,
-                        section_id: parsedRelatedData.join(","),
-                        limit: 0,
-                        count: false,
-                    },
-                }).then(function (related_response) {
-                    related_response.result.forEach(rel => {
-                        rel.tpl = "act";
-                        const parsed = common.parseJsonArray(rel.identifying_image)
-                        if (parsed.length > 0) {
-                            rel.identifying_image_url = parsed[0] ? (__WEB_MEDIA_ENGINE_URL__ + parsed[0]) : null;
+                const requests = parsedRelatedData.map(function (type) {
+                    return data_manager.request({
+                        body: {
+                            dedalo_get: "records",
+                            db_name: page_globals.WEB_DB,
+                            table: related_tables[type].table,
+                            ar_fields: ["*"],
+                            lang: page_globals.WEB_CURRENT_LANG_CODE,
+                            section_id: ids_by_type[type].join(","),
+                            limit: 0,
+                            count: false,
+                        },
+                    }).then(function (related_response) {
+                        if (!related_response || !Array.isArray(related_response.result)) {
+                            return [];
                         }
+                        related_response.result.forEach(rel => {
+                            rel.tpl = related_tables[type].tpl;
+                            const parsed = common.parseJsonArray(rel.identifying_image)
+                            if (parsed.length > 0) {
+                                rel.identifying_image_url = parsed[0] ? (__WEB_MEDIA_ENGINE_URL__ + parsed[0]) : null;
+                            }
+                        });
+                        return related_response.result;
                     });
-                    row.related_data_resolved = related_response.result || [];
+                });
 
+                Promise.all(requests).then(function (results) {
+                    row.related_data_resolved = [].concat.apply([], results);
                     renderPage();
                 });
             } else {
@@ -279,7 +308,7 @@ var item = {
             <button type="button" class="button button--copiar" data-copy-url="${url}">${
             tstring.share_copy_link
         }</button>
-            <p class="copy-message"></p>
+            <p class="copy-message" role="status"></p>
         </div>
         <div class="flow">
             <p>${tstring.share_other_desc}</p>
@@ -335,7 +364,7 @@ var item = {
             ${
                 row.type
                     ? `
-            <dt><dt>${tstring.item_tipology}</dt></dt>
+            <dt>${tstring.item_tipology}</dt>
             <dd>${row.type}</dd>
             `
                     : ""
@@ -360,7 +389,7 @@ var item = {
                 row.time_start && row.time_start != '00:00:00'
                     ? `
             <dt>${tstring.item_hour}</dt>
-            <dd>${row.time_start}</dd>
+            <dd>${row.time_start.slice(0, 5)}</dd>
             `
                     : ""
             }
@@ -377,6 +406,8 @@ var item = {
 
     template: function (row) {
         const url = this.absUrl(row);
+        // the page title names the record, not just the kind of page
+        common.set_record_title(row.title);
         return htmlTemplate(`
 <div class="fitxa-intro columns is-variable is-8">
     <div class="column flow--l">
@@ -421,13 +452,13 @@ var item = {
     renderImageButtons: function () {
         return `
             <button type="button" class="button button--icon image-action-zoom">
-                <img src="/assets/img/ico-lupa-ampliar.svg" title="${tstring.item_image_zoom}" width="30" height="30">
+                <img src="/assets/img/ico-lupa-ampliar.svg" alt="${tstring.item_image_zoom}" title="${tstring.item_image_zoom}" width="30" height="30">
             </button>
             <button type="button" class="button button--icon image-action-download">
-                <img src="/assets/img/ico-descarregar.svg" title="${tstring.item_image_download}" width="30" height="30">
+                <img src="/assets/img/ico-descarregar.svg" alt="${tstring.item_image_download}" title="${tstring.item_image_download}" width="30" height="30">
             </button>
             <button type="button" class="button button--icon is-hidden-mobile image-action-fullscreen">
-                <img src="/assets/img/ico-pantalla-completa.svg" title="${tstring.item_image_fullscreen}" width="30" height="30">
+                <img src="/assets/img/ico-pantalla-completa.svg" alt="${tstring.item_image_fullscreen}" title="${tstring.item_image_fullscreen}" width="30" height="30">
             </button>
         `;
     },
@@ -437,7 +468,8 @@ var item = {
     },
 
     renderImages: function (row) {
-        const images = row.identifying_image_data;
+        // only images with a file: Dédalo can return image records whose 'image' is null (no file uploaded)
+        const images = common.images_with_file(row.identifying_image_data);
         if (images.length === 1) {
             const image = images[0];
             const imageFileName = image.image.split("/").pop();
@@ -449,7 +481,7 @@ var item = {
                         __WEB_MEDIA_ENGINE_URL__ + image.image
                     }" data-original="${
                 __WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)
-            }" alt="${image.title}" data-caption="${image.photographer ? image.photographer : imageFileName}">
+            }" alt="${image.title || ""}" data-caption="${image.photographer ? (tstring.author + ": " + image.photographer) : imageFileName}">
                     <div class="btns is-flex is-justify-content-flex-end gap-5 mt-1">
                         ${this.renderImageButtons()}
                     </div>
@@ -471,7 +503,7 @@ var item = {
                                 <div class="swiper-slide">
                                     <img src="${
                                         __WEB_MEDIA_ENGINE_URL__ + image.image
-                                    }" data-original="${__WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)}" class="image-zoom" alt="${image.title ? image.title : ""}" data-caption="${image.photographer ? image.photographer : imageFileName}">
+                                    }" data-original="${__WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)}" class="image-zoom" alt="${image.title ? image.title : ""}" data-caption="${image.photographer ? (tstring.author + ": " + image.photographer) : imageFileName}">
                                 </div>
                             `;
                             })
@@ -497,7 +529,7 @@ var item = {
                                 <div class="swiper-slide">
                                     <img src="${
                                         __WEB_MEDIA_ENGINE_URL__ + image.image
-                                    }" alt="${image.title ? image.title : ""}">
+                                    }" alt="">
                                 </div>
                             `;
                             })
@@ -663,11 +695,11 @@ var item = {
         return `
         <li>
             <div class="button-like" data-a11y-dialog-show="dialog-${row.section_id}" role="button" tabindex="0">
-                <img src="${image_url}" alt="${row.title}" class="is-block">
+                <img src="${image_url}" alt="${row.title || ""}" class="is-block">
                 <div class="dialog-container" data-a11y-dialog="dialog-${row.section_id}" aria-hidden="true" aria-labelledby="dialog-${row.section_id}-title">
                     <div class="dialog-overlay" data-a11y-dialog-hide></div>
                     <div class="dialog-content" role="document">
-                        <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                        <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                             <svg width="44" height="44">
                                 <g fill="none" fill-rule="evenodd">
                                     <path d="M0 0h44v44H0z" />
@@ -728,7 +760,7 @@ var item = {
         var self = this;
         return htmlTemplate(`
             <h2 class="accordion-header">
-                <button type="button">${tstring.item_rel_activities}</button>
+                <button type="button">${tstring.item_rel_activities_exhibitions}</button>
             </h2>
             <div class="accordion-content block-dedalo">
                 <ul class="galeria galeria--242x242 link-dn">
@@ -743,13 +775,13 @@ var item = {
     },
 
     templateCredits: function (row) {
-        if (!row.people) {
-            return "";
-        }
-        var people = JSON.parse(row.people).filter(function (person) {
-            return person && person.trim() !== "";
-        });
-        if (people.length == 0) {
+        var people = row.people
+            ? JSON.parse(row.people).filter(function (person) {
+                  return person && person.trim() !== "";
+              })
+            : [];
+        var entity = row.entity ? row.entity.trim() : "";
+        if (people.length == 0 && !entity) {
             return "";
         }
         var rols = row.people_role ? JSON.parse(row.people_role) : [];
@@ -765,11 +797,20 @@ var item = {
                             .map(function (object, index) {
                                 return `
                             <tr>
-                                ${rols.length > 0 ? `<th>${rols[index] || ''}</th>` : ''}
+                                ${rols.length > 0 ? `<th scope="row">${rols[index] || ''}</th>` : ''}
                                 <td>${object}</td>
                             </tr>`;
                             })
                             .join("")}
+                        ${
+                            entity
+                                ? `
+                            <tr>
+                                <th scope="row">${tstring.item_entity}</th>
+                                <td>${entity}</td>
+                            </tr>`
+                                : ""
+                        }
                         </tbody>
                     </table>
                 </div>
@@ -815,7 +856,7 @@ var item = {
         var image_url = "/assets/img/placeholder.png";
         if (row.identifying_image_url) {
             image_url = row.identifying_image_url;
-        }else if (row.identifying_image.length > 0) {
+        }else if (row.identifying_image && row.identifying_image.length > 0) {
             image_url =
                 __WEB_MEDIA_ENGINE_URL__ + row.identifying_image[0].image;
         }
@@ -833,7 +874,7 @@ var item = {
                 ${
                     row.type
                         ? `<p class="has-text-weight-medium is-size-6">
-                    <a href="/activitats/?type=${row.type}" class="link-dn is-relative">${row.type}</a>
+                    <a href="/exposiciones/?type=${row.type}" class="link-dn is-relative">${row.type}</a>
                 </p>`
                         : ""
                 }
@@ -848,7 +889,7 @@ var item = {
                 ${
                     row.time_start
                         ? `<p class="has-text-primary has-text-weight-semibold is-size-6">
-                    ${row.time_start}
+                    ${row.time_start.slice(0, 5)}
                 </p>`
                         : ""
                 }
@@ -877,7 +918,7 @@ var item = {
                 element_type : "a",
                 class_name : "section_id dedalo-link",
                 text_content : `${row.section_id} (exhibition1)`,
-                href : `https://pre-dedalo.mupreva.org/dedalo6-pre/core/page/?tipo=exhibition1&id=${row.section_id}`,
+                href : `${DEDALO_EDIT_URL}?tipo=exhibition1&id=${row.section_id}`,
                 parent : target
             })
 

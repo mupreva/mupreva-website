@@ -34,7 +34,7 @@ var item = {
         // load and render
         self.load_data({}).then(function (response) {
             if (!response.result || response.result.length < 1) {
-                self.target.innerHTML = `<div class="not_found">Sorry, record not available (${self.section_id})</div>`;
+                self.target.innerHTML = `<div class="not_found">${tstring.record_not_available} (${self.section_id})</div>`;
                 console.warn("self.target:", self.target);
                 return;
             }
@@ -118,9 +118,7 @@ var item = {
     absUrl: function (row) {
         return (
             page_globals.__WEB_MEDIA_BASE_URL__ +
-            "/" +
-            row.tpl +
-            "/" +
+            "/int/" + // intervention rows have no section_tipo, so row.tpl is undefined
             row.section_id
         );
     },
@@ -139,7 +137,7 @@ var item = {
             <button type="button" class="button button--copiar" data-copy-url="${url}">${
             tstring.share_copy_link
         }</button>
-            <p class="copy-message"></p>
+            <p class="copy-message" role="status"></p>
         </div>
         <div class="flow">
             <p>${tstring.share_other_desc}</p>
@@ -196,7 +194,7 @@ var item = {
             ${
                 row.intervention_type
                     ? `
-            <dt><dt>${tstring.item_intervention_type}</dt></dt>
+            <dt>${tstring.item_intervention_type}</dt>
             <dd>${row.intervention_type}</dd>
             `
                     : ""
@@ -231,7 +229,10 @@ var item = {
 
     template: function (row) {
         const url = this.absUrl(row);
-        const safeDesc = common.sanitizeTextBr(row.description) || row.description;
+        // the page title names the record, not just the kind of page
+        common.set_record_title(row.titulo);
+        // sanitizeTextBr returns "" for an empty description (the old "|| row.description" printed "null")
+        const safeDesc = common.sanitizeTextBr(row.description);
 
         return htmlTemplate(`
 <div class="fitxa-intro columns is-variable is-8">
@@ -251,9 +252,9 @@ var item = {
             <a href="${url}">${url}</a>
         </p>
 
-        <div class="mt-8">
+        ${safeDesc ? `<div class="mt-8">
             ${safeDesc}
-        </div>
+        </div>` : ''}
     </div>
     <div class="column is-1 is-hidden-touch is-hidden-desktop-only"></div>
     ${this.renderImages(row)}
@@ -273,28 +274,22 @@ var item = {
     renderImageButtons: function () {
         return `
             <button type="button" class="button button--icon image-action-zoom">
-                <img src="/assets/img/ico-lupa-ampliar.svg" title="${tstring.item_image_zoom}" width="30" height="30">
+                <img src="/assets/img/ico-lupa-ampliar.svg" alt="${tstring.item_image_zoom}" title="${tstring.item_image_zoom}" width="30" height="30">
             </button>
             <button type="button" class="button button--icon image-action-download">
-                <img src="/assets/img/ico-descarregar.svg" title="${tstring.item_image_download}" width="30" height="30">
+                <img src="/assets/img/ico-descarregar.svg" alt="${tstring.item_image_download}" title="${tstring.item_image_download}" width="30" height="30">
             </button>
             <button type="button" class="button button--icon is-hidden-mobile image-action-fullscreen">
-                <img src="/assets/img/ico-pantalla-completa.svg" title="${tstring.item_image_fullscreen}" width="30" height="30">
+                <img src="/assets/img/ico-pantalla-completa.svg" alt="${tstring.item_image_fullscreen}" title="${tstring.item_image_fullscreen}" width="30" height="30">
             </button>
         `;
     },
 
     renderImages: function (row) {
-        var images = [];
-        if (row.imagen_inicial && row.imagen_inicial.length > 0) {
-            images = images.concat(row.imagen_inicial);
-        }
-        if (row.imagen_final && row.imagen_final.length > 0) {
-            images = images.concat(row.imagen_final);
-        }
-        if (row.images && row.images.length > 0) {
-            images = images.concat(row.images);
-        }
+        // only images with a file: Dédalo can return image records whose 'image' is null (no file uploaded)
+        const images = common.images_with_file(row.imagen_inicial)
+            .concat(common.images_with_file(row.imagen_final))
+            .concat(common.images_with_file(row.images));
         if (images.length === 1) {
             const image = images[0];
             const imageFileName = image.image.split("/").pop();
@@ -306,7 +301,7 @@ var item = {
                         __WEB_MEDIA_ENGINE_URL__ + image.image
                     }" data-original="${
                 __WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)
-            }" alt="${image.title}" data-caption="${image.photographer ? image.photographer : imageFileName}">
+            }" alt="${image.title || ""}" data-caption="${image.photographer ? (tstring.author + ": " + image.photographer) : imageFileName}">
                     <div class="btns is-flex is-justify-content-flex-end gap-5 mt-1">
                         ${this.renderImageButtons()}
                     </div>
@@ -328,7 +323,7 @@ var item = {
                                 <div class="swiper-slide">
                                     <img src="${
                                         __WEB_MEDIA_ENGINE_URL__ + image.image
-                                    }" data-original="${__WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)}" class="image-zoom" alt="${image.title ? image.title : ""}" data-caption="${image.photographer ? image.photographer : imageFileName}">
+                                    }" data-original="${__WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)}" class="image-zoom" alt="${image.title ? image.title : ""}" data-caption="${image.photographer ? (tstring.author + ": " + image.photographer) : imageFileName}">
                                 </div>
                             `;
                             })
@@ -354,7 +349,7 @@ var item = {
                                 <div class="swiper-slide">
                                     <img src="${
                                         __WEB_MEDIA_ENGINE_URL__ + image.image
-                                    }" alt="${image.title ? image.title : ""}">
+                                    }" alt="">
                                 </div>
                             `;
                             })
@@ -375,7 +370,7 @@ var item = {
         if (!row.description || row.description == "") {
             return null;
         }
-        const safeDesc = common.sanitizeTextBr(row.description) || row.description;
+        const safeDesc = common.sanitizeTextBr(row.description);
         return htmlTemplate(`
             <h2 class="accordion-header">
                 <button type="button">${tstring.item_general_info}</button>
@@ -406,7 +401,7 @@ var item = {
                 element_type : "a",
                 class_name : "section_id dedalo-link",
                 text_content : `${row.section_id} (exhibition1)`,
-                href : `https://pre-dedalo.mupreva.org/dedalo6-pre/core/page/?tipo=exhibition1&id=${row.section_id}`,
+                href : `${DEDALO_EDIT_URL}?tipo=exhibition1&id=${row.section_id}`,
                 parent : target
             })
 

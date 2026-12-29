@@ -164,6 +164,10 @@
 @import "blocks/tooltip";
 @import "blocks/viewer";
 
+// Animacions CSS3 (després dels blocks, perquè en sobreescriu algunes transicions)
+// ---------------
+@import "blocks/animations";
+
 // Blocks per pàgines de Dédalo
 // ----------------------------
 // @import "blocks/block-text-img-dreta";
@@ -171,6 +175,9 @@
 // Estils per editor Dédalo
 // -------------------------
 @import "blocks/block-dedalo";
+
+// Colors forçats (contrast alt del sistema): ha d'anar l'últim
+@import "base/forced-colors";
 
 // només utilitzar pels exemples:
 .box {

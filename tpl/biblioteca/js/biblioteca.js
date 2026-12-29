@@ -249,6 +249,7 @@ var biblio = {
                                     <label class="label is-sr-only" for="authors">${tstring.documents_author_label}</label>
                                     <div class="control">
                                         <input type="search" name="cercaAutor" id="authors" placeholder="${tstring.documents_author_label}" value="" class="input">
+                                        <div class="container_values"></div>
                                     </div>
                                 </div>
                             </div>
@@ -405,7 +406,17 @@ var biblio = {
                 eq: "MATCH",
                 eq_in: "",
                 eq_out: "",
+                // the autor column stores every co-author of a publication joined
+                // as "Surname, Name; Surname, Name" (see biblio_row_fields.js
+                // author(): ar.join(", ") per author, then ar_final_authors.join("; ")).
+                // Splitting on "; " indexes each author individually instead of the
+                // whole joined string, and q_selected_eq LIKE matches a chosen
+                // author regardless of where they appear in that joined string.
+                q_splittable: true,
+                value_split: '; ',
+                q_selected_eq: 'LIKE',
                 node_input: currentForm.querySelector('#authors'),
+                node_values: currentForm.querySelector('#authors').closest('.control').querySelector('.container_values'),
                 callback: function (form_item) {
                     self.form.activate_autocomplete({
                         form_item: form_item,
@@ -568,7 +579,12 @@ var biblio = {
 
         const self = this
 
-        const form_inputs = document.querySelectorAll('input, select, textarea, button');
+        // block a second search while this one runs: only the controls of the page content that are
+        // enabled now, and never the one with the focus (disabling it would drop the keyboard focus)
+        const form_inputs = Array.from(document.querySelectorAll('main input, main select, main textarea, main button'))
+            .filter(function (input) {
+                return !input.disabled && input !== document.activeElement;
+            });
         form_inputs.forEach(function (input) {
             input.disabled = true;
         });
@@ -694,6 +710,7 @@ var biblio = {
                                         const resultsCountNode = document.createElement('p');
                                         resultsCountNode.className = 'has-text-right';
                                         resultsCountNode.textContent = `${total_found} ${(tstring.entries_found).toLowerCase()}`;
+                                        common.announce(resultsCountNode.textContent);
                                         self.rows_list_container.appendChild(resultsCountNode);
                                     }
                                     if (common.is_node(list_node)) {
@@ -731,6 +748,15 @@ var biblio = {
     search_rows: function (options) {
 
         const self = this
+
+        // render_data() discards ar_rows entirely when self.default_submit
+        // is true (it renders templateModules.bloque_publicaciones_default()
+        // instead) - so firing the real query here would just be a wasted
+        // round-trip on every single page load. Skip the network call and
+        // resolve with an empty result shape immediately.
+        if (self.default_submit) {
+            return Promise.resolve({ result: [], total: 0 })
+        }
 
         const default_ar_fields = [
             "section_tipo",
@@ -930,9 +956,9 @@ var biblio = {
         }
         infoHead = infoHead.length > 0 ? infoHead.join(' | ') : '';
 
-        let title = `${row.titulo}`;
+        let title = `${row.titulo || ''}`;
         if (row.pertenencia_data  && row.pertenencia_data === 1) {
-            title = `<a href=${url} target="_blank">${row.titulo}</a>`;
+            title = `<a href=${url} target="_blank">${row.titulo || ''}</a>`;
         }
 
 
@@ -941,12 +967,12 @@ var biblio = {
                 <div class="columns is-flex-direction-row-reverse">
                     <div class="column flow--2xs">
                         <div class="flow--2xs">
-                            <h3 class="is-size-3 has-text-weight-normal">
+                            <h2 class="is-size-3 has-text-weight-normal">
                                 ${title}
-                            </h3>
+                            </h2>
                             <p class="is-size-5 has-text-weight-medium">
                             ${infoHead}<br>
-                            ${row.autor}<br>
+                            ${row.autor ? `${row.autor}<br>` : ''}
                             ${infoSerie}
                             </p>
                         </div>

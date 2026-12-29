@@ -31,7 +31,7 @@ var item = {
         // load and render
         self.load_data({}).then(function (response) {
             if (!response.result || response.result.length < 1) {
-                self.target.innerHTML = `<div class="not_found">Sorry, record not available (${self.section_id})</div>`;
+                self.target.innerHTML = `<div class="not_found">${tstring.record_not_available} (${self.section_id})</div>`;
                 console.warn("self.target:", self.target);
                 return;
             }
@@ -187,6 +187,8 @@ var item = {
 
     template: function (row) {
         const url = this.absUrl(row);
+        // the page title names the record, not just the kind of page
+        common.set_record_title(row.titulo);
         const seriesDict = {
             3: "serie_de_trabajos_varios",
             1: "revista_apl",
@@ -329,14 +331,14 @@ ${
                     "/pub/" +
                     value.section_id;
                 var image_url = '/assets/img/placeholder.png';
-                if (value.pdf !== null) {
+                if (value.pdf) {
                     image_url = __WEB_MEDIA_ENGINE_URL__+imgPdf(value.pdf);
                 }
                 return `<li class="mb-3">
                 <div class="columns is-mobile is-flex-direction-row-reverse">
                     <div class="column">
                         ${value.autor?value.autor:''}<br>
-                        <a href="${url}"><span class="has-text-weight-semibold">${value.titulo}</span></a><br>
+                        <a href="${url}"><span class="has-text-weight-semibold">${value.titulo || ''}</span></a><br>
                         ${
                             value.num_paginas
                                 ? `
@@ -347,16 +349,16 @@ ${
                     </div>
                     <div class="column is-narrow">
                         <div class="columns is-mobile is-variable is-1">
-                            <div class="column is-narrow">
+                            ${value.pdf ? `<div class="column is-narrow">
                                 <button type="button" class="button button--icon js-download-pdf" data-download-url="${
                                     __WEB_MEDIA_ENGINE_URL__ + value.pdf
-                                }" data-download-filename="${value.pdf ? value.pdf.split('/').pop() : ''}">
-                                    <img src="/assets/img/ico-descarregar.svg" width="30" height="30">
+                                }" data-download-filename="${value.pdf.split('/').pop()}">
+                                    <img src="/assets/img/ico-descarregar.svg" alt="${tstring.download}" width="30" height="30">
                                 </button>
-                            </div>
+                            </div>` : ''}
                             <div class="column is-narrow">
                                 <a target="_blank" href="${url}">
-                                    <img src="/assets/img/ico-lupa-2.svg" width="30" height="30">
+                                    <img src="/assets/img/ico-lupa-2.svg" alt="${tstring.item_show_online}" width="30" height="30">
                                 </a>
                             </div>
                         </div>
@@ -416,7 +418,7 @@ ${
                 element_type : "a",
                 class_name : "section_id dedalo-link",
                 text_content : `${row.section_id} (${row.section_tipo})`,
-                href : `https://pre-dedalo.mupreva.org/dedalo6-pre/core/page/?tipo=${row.section_tipo}&id=${row.section_id}`,
+                href : `${DEDALO_EDIT_URL}?tipo=${row.section_tipo}&id=${row.section_id}`,
                 parent : target
             })
 

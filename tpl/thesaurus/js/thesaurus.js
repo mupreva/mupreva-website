@@ -295,7 +295,8 @@ var thesaurus = {
                             el.with_relations = false
                             return el
                         })
-                        const raw_tree_data = [...with_relations, ...without_relations];
+                        const raw_tree_data = [...with_relations, ...without_relations]
+                            .sort((a, b) => (a.norder ?? 0) - (b.norder ?? 0));
 
                         //const raw_tree_data = JSON.parse(JSON.stringify(response.result))
 
@@ -657,10 +658,11 @@ var thesaurus = {
                 if (q && q.length > 0) {
 
                     // remove accents from text
-                    const text_normalized = row[q_column].normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+                    const text_normalized = String(row[q_column] || '').normalize("NFD").replace(/[\u0300-\u036f]/g, "")
                     const q_normalized = q.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 
-                    const regex = RegExp(q_normalized, 'i')
+                    // escape the user text: characters like '(' or '[' are not a valid regular expression
+                    const regex = RegExp(q_normalized.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
                     find = regex.test(text_normalized)
 
                     // try with nd
@@ -792,6 +794,12 @@ var thesaurus = {
                             })
                                 .then(function () {
                                     spinner.remove()
+                                    // say how many terms were found and take the keyboard to the first one
+                                    const matches = rows_list_node.querySelectorAll('.term.hilite a')
+                                    common.announce((tstring.search_matches || '{n}').replace('{n}', matches.length))
+                                    if (matches.length > 0) {
+                                        matches[0].focus()
+                                    }
                                 })
                         })
 

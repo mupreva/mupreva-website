@@ -60,7 +60,7 @@ var templateModules = {
                             <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                             <div class="dialog-content" role="document">
-                                <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                     <svg width="44" height="44">
                                         <g fill="none" fill-rule="evenodd">
                                             <path d="M0 0h44v44H0z" />
@@ -75,7 +75,7 @@ var templateModules = {
                                     class="is-block">
 
                                 ${info.image[0].footprint ? `<p class="has-text-centered mt-2">${info.image[0].footprint}</p>` : ''}
-                                ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${info.image[0].photographer}</p>` : ''}
+                                ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${tstring.author + ": "+ info.image[0].photographer}</p>` : ''}
                             </div>
                         </div>
                     </div>
@@ -119,7 +119,7 @@ var templateModules = {
                                 ${info.image.map(image => `
                                     <div class="swiper-slide">
                                         <img src="${image.image}"
-                                            alt="${image.title ? image.title : ""}">
+                                            alt="">
                                     </div>
                                 `).join("")}
                             </div>
@@ -135,7 +135,7 @@ var templateModules = {
                             <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                             <div class="dialog-content" role="document">
-                                <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                     ✕
                                 </button>
 
@@ -183,7 +183,7 @@ var templateModules = {
                             <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                             <div class="dialog-content" role="document">
-                                <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                     <svg width="44" height="44">
                                         <g fill="none" fill-rule="evenodd">
                                             <path d="M0 0h44v44H0z" />
@@ -197,7 +197,7 @@ var templateModules = {
                                     class="is-block">
 
                                 ${info.image[0].footprint ? `<p class="has-text-centered mt-2">${info.image[0].footprint}</p>` : ''}
-                                ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${info.image[0].photographer}</p>` : ''}
+                                ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${tstring.author + ": "+ info.image[0].photographer}</p>` : ''}
                             </div>
                         </div>
                     </div>`
@@ -240,7 +240,7 @@ var templateModules = {
                                 ${info.image.map(image => `
                                     <div class="swiper-slide">
                                         <img src="${image.image}"
-                                            alt="${image.title ? image.title : ""}">
+                                            alt="">
                                     </div>
                                 `).join("")}
                             </div>
@@ -256,7 +256,7 @@ var templateModules = {
                             <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                             <div class="dialog-content" role="document">
-                                <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                     ✕
                                 </button>
 
@@ -305,7 +305,7 @@ var templateModules = {
                                 <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                                 <div class="dialog-content" role="document">
-                                    <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                    <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                         <svg width="44" height="44">
                                             <g fill="none" fill-rule="evenodd">
                                                 <path d="M0 0h44v44H0z" />
@@ -320,7 +320,7 @@ var templateModules = {
                                         class="is-block">
 
                                     ${info.image[0].footprint ? `<p class="has-text-centered mt-2">${info.image[0].footprint}</p>` : ''}
-                                    ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${info.image[0].photographer}</p>` : ''}
+                                    ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${tstring.author + ": "+ info.image[0].photographer}</p>` : ''}
                                 </div>
                             </div>
                         </div>
@@ -364,7 +364,7 @@ var templateModules = {
                                     ${info.image.map(image => `
                                         <div class="swiper-slide">
                                             <img src="${image.image}"
-                                                alt="${image.title ? image.title : ""}">
+                                                alt="">
                                         </div>
                                     `).join("")}
                                 </div>
@@ -380,7 +380,7 @@ var templateModules = {
                                 <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                                 <div class="dialog-content" role="document">
-                                    <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                    <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                         ✕
                                     </button>
 
@@ -433,7 +433,7 @@ var templateModules = {
                                     <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                                     <div class="dialog-content" role="document">
-                                        <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                        <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                             <svg width="44" height="44">
                                                 <g fill="none" fill-rule="evenodd">
                                                     <path d="M0 0h44v44H0z" />
@@ -447,7 +447,7 @@ var templateModules = {
                                             class="is-block">
 
                                         ${info.image[0].footprint ? `<p class="has-text-centered mt-2">${info.image[0].footprint}</p>` : ''}
-                                        ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${info.image[0].photographer}</p>` : ''}
+                                        ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${tstring.author + ": "+ info.image[0].photographer}</p>` : ''}
                                     </div>
                                 </div>
                             </div>`
@@ -490,7 +490,7 @@ var templateModules = {
                                         ${info.image.map(image => `
                                             <div class="swiper-slide">
                                                 <img src="${image.image}"
-                                                    alt="${image.title ? image.title : ""}">
+                                                    alt="">
                                             </div>
                                         `).join("")}
                                     </div>
@@ -506,7 +506,7 @@ var templateModules = {
                                     <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                                     <div class="dialog-content" role="document">
-                                        <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                        <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                             ✕
                                         </button>
 
@@ -679,7 +679,7 @@ var templateModules = {
                         <div class="dialog-container" data-a11y-dialog="dialog-${info.section_id}" aria-hidden="true" aria-labelledby="dialog-${info.section_id}-title">
                             <div class="dialog-overlay" data-a11y-dialog-hide></div>
                             <div class="dialog-content" role="document">
-                                <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                                <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                                     <svg width="44" height="44">
                                         <g fill="none" fill-rule="evenodd">
                                             <path d="M0 0h44v44H0z" />
@@ -689,7 +689,7 @@ var templateModules = {
                                 </button>
                                 <img loading="lazy" src="${info.image[0].image.replace('1.5MB', 'original')}" alt="" class="is-block">
                                 ${info.image[0].footprint ? `<p class="has-text-centered mt-2">${info.image[0].footprint}</p>` : ''}
-                                ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${info.image[0].photographer}</p>` : ''}
+                                ${info.image[0].photographer ? `<p class="has-text-centered is-size-7 mt-2">${tstring.author + ": "+ info.image[0].photographer}</p>` : ''}
                             </div>
                         </div>
                     </div>`
@@ -815,14 +815,11 @@ var templateModules = {
                             extraClass = 'masonry-grid-item--width-2';
                         }
                         const url = page_globals.__WEB_ROOT_WEB__ + '/' + elem.tpl + '/' + elem.section_id;
-                        var image_url = '/assets/img/placeholder.png';
-                        if (elem.imagenes_identificativas.length > 0) {
-                            image_url = __WEB_MEDIA_ENGINE_URL__+elem.imagenes_identificativas[0].image;
-                        }
+                        var image_url = common.first_image_url(elem.imagenes_identificativas);
                         return `
                             <div class="masonry-grid-item ${extraClass}">
                                 <a href="${url}" target="_blank">
-                                    <img src="${image_url}" alt="">
+                                    <img src="${image_url}" alt="${common.attr(elem.titulo)}">
                                 </a>
                             </div>
                         `;
@@ -890,7 +887,7 @@ var templateModules = {
                             <div class="swiper-slide">
                                 <div class="is-flex is-flex-direction-column full-link gap-2">
                                     <h3 class="is-size-6">
-                                        <a href="${url}" target="_blank">${row.titulo}</a>
+                                        <a href="${url}" target="_blank">${row.titulo || ''}</a>
                                     </h3>
                                     <div class="pubs-list__pict is-flex is-flex-direction-column is-justify-content-center is-align-items-center flex-order mb-4">
                                         <img loading="lazy" src="${image_url}" alt="">
@@ -1080,10 +1077,7 @@ var templateModules = {
             <div class="activities-gallery">
                 ${data.map(row => {
                     const url = page_globals.__WEB_ROOT_WEB__ + "/act/" + row.section_id;
-                    var image_url = "/assets/img/placeholder.png";
-                    if (row.identifying_image_data.length > 0) {
-                        image_url = __WEB_MEDIA_ENGINE_URL__ + row.identifying_image_data[0].image;
-                    }
+                    var image_url = common.first_image_url(row.identifying_image_data);
                     var date = formatDateRange(row.time_frame, page_globals.WEB_CURRENT_LANG_CODE);
 
                     return `
@@ -1138,10 +1132,7 @@ var templateModules = {
                             <div class="activities-gallery">
                                 ${data[year].map(row => {
                                     const url = page_globals.__WEB_ROOT_WEB__ + "/act/" + row.section_id;
-                                    var image_url = "/assets/img/placeholder.png";
-                                    if (row.identifying_image_data.length > 0) {
-                                        image_url = __WEB_MEDIA_ENGINE_URL__ + row.identifying_image_data[0].image;
-                                    }
+                                    var image_url = common.first_image_url(row.identifying_image_data);
                                     var date = formatDateRange(row.time_frame, page_globals.WEB_CURRENT_LANG_CODE);
 
                                     return `
@@ -1303,7 +1294,7 @@ var templateModules = {
     },
 
 
-    bloque_actividades_actuales: function(){
+    bloque_actividades_actuales: function(onLoaded = null){
         const content = htmlTemplate(`
             <div class="activities-gallery">
             </div>
@@ -1343,6 +1334,9 @@ var templateModules = {
             `);
             appendTemplate(children_container, content);
             // swiperActividadesActuales();
+            if (typeof onLoaded === 'function') {
+                onLoaded(results);
+            }
         });
 
 
@@ -1465,7 +1459,7 @@ var templateModules = {
         });
     },
 
-    bloque_exposiciones_actuales: function(type = null){
+    bloque_exposiciones_actuales: function(type = null, onLoaded = null){
         const content = htmlTemplate(`<div class="activities-gallery"></div>`);
         const children_container = content[0];
 
@@ -1502,6 +1496,9 @@ var templateModules = {
                 }).join('')}
             `);
             appendTemplate(children_container, content);
+            if (typeof onLoaded === 'function') {
+                onLoaded(results);
+            }
         })
         return content;
     },
@@ -1579,7 +1576,16 @@ var templateModules = {
                 // Afegim l'event listener al botó de carregar més
                 container.querySelector(`#button_load_more_${type}`).addEventListener('click', function(){
                     if (data[type].loaded < data[type].total) {
-                        load_items(type);
+                        // the gallery is rebuilt: move the focus to the first new item
+                        const gallery = container.querySelector('.galeria');
+                        const previous = gallery.querySelectorAll('li').length;
+                        load_items(type).then(function () {
+                            const first_new = gallery.querySelectorAll('li')[previous];
+                            const link = first_new && first_new.querySelector('a[href]');
+                            if (link) {
+                                link.focus();
+                            }
+                        });
                     }
                 });
             }
@@ -1588,7 +1594,7 @@ var templateModules = {
             var gallery_children = container.querySelector('.galeria');
 
             // Crida a la api per carregar més elements
-            apiCall({offset: data[type].loaded, seed}).then(function({data: results, total}){
+            return apiCall({offset: data[type].loaded, seed}).then(function({data: results, total}){
                 if (!results || results.length == 0) {
                     return;
                 }
@@ -1607,17 +1613,14 @@ var templateModules = {
                 var content = htmlTemplate(`
                     ${data[type].results.map(function(row){
                         const url = page_globals.__WEB_ROOT_WEB__ + '/' + row.tpl + '/' + row.section_id;
-                        var image_url = '/assets/img/placeholder.png';
-                        if (row.imagenes_identificativas.length > 0) {
-                            image_url = __WEB_MEDIA_ENGINE_URL__+row.imagenes_identificativas[0].image;
-                        }
+                        var image_url = common.first_image_url(row.imagenes_identificativas);
                         return `
                         <li class="${row.tpl}">
                             <a href="${url}" target="_blank">
                                 <figure>
                                     <img loading="lazy" src="${image_url}" alt="">
                                     ${(row.titulo)?`
-                                    <figcaption>${row.titulo}</figcaption>
+                                    <figcaption>${row.titulo || ''}</figcaption>
                                     `:''}
                                 </figure>
                             </a>
@@ -1701,7 +1704,7 @@ var templateModules = {
                     <div class="swiper-slide">
                         <div class="is-flex is-flex-direction-column full-link gap-2">
                             <h3 class="is-size-6">
-                                <a href="${url}" target="_blank">${row.titulo}</a>
+                                <a href="${url}" target="_blank">${row.titulo || ''}</a>
                             </h3>
                             <div class="pubs-list__pict is-flex is-flex-direction-column is-justify-content-center is-align-items-center flex-order mb-4">
                                 <img loading="lazy" src="${image_url}" alt="">
@@ -1763,7 +1766,7 @@ var templateModules = {
                             <div class="swiper-slide">
                                 <div class="is-flex is-flex-direction-column full-link gap-2">
                                     <h3 class="is-size-6">
-                                        <a href="${url}" target="_blank">${row.titulo}</a>
+                                        <a href="${url}" target="_blank">${row.titulo || ''}</a>
                                     </h3>
                                     <div class="pubs-list__pict is-flex is-flex-direction-column is-justify-content-center is-align-items-center flex-order mb-4">
                                         <img loading="lazy" src="${image_url}" alt="">
@@ -1876,7 +1879,7 @@ var templateModules = {
                         <div class="column is-5-widescreen">
                             <div class="has-background-black h-100 has-text-white flow--l p-8">
                                 ${(logo_url)?`
-                                <img src="${logo_url}" width="157" height="78">
+                                <img src="${logo_url}" alt="${common.attr(info.title || '')}" width="157" height="78">
                                 `:''}
                                 ${(info.summary)?`
                                 ${common.convertText(info.summary)}
@@ -1899,7 +1902,7 @@ var templateModules = {
                 <h2 class="is-flex is-align-items-center gap-2 mb-7 has-text-black">${tstring.route_sites}</h2>
                 <div class="tabs-2">
                     <div class="tab-control">
-                        <ul class="tab-list" role="tablist">
+                        <ul class="tab-list" role="tablist" aria-label="${tstring.route_sites}">
                         ${info.children_data.map(function(elem){
                             return `<li class="tab-item">
                                 <button role="tab" aria-controls="route-tab-${elem.section_id}">${elem.title}</button>

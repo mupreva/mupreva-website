@@ -17,8 +17,11 @@ function map_factory() {
     // source_maps
     this.source_maps = {}
 
-    // popup_builder. Use custom options popup_builder function or fallback to default
+    // popup_builder. Use custom options popup_builder function or fallback to default. false: markers without popup
     this.popup_builder = null
+
+    // tooltip_options. Optional custom Leaflet tooltip options (like className), merged over the defaults
+    this.tooltip_options = null
 
     // default map vars set
     this.map = null
@@ -80,7 +83,11 @@ function map_factory() {
 
         // options
         const source_maps = options.source_maps || self.source_maps
-        const popup_builder = options.popup_builder || self.build_popup_content
+        const popup_builder = options.popup_builder === false
+            ? null
+            : (options.popup_builder || self.build_popup_content)
+        const tooltip_builder = options.tooltip_builder || self.build_tooltip_content
+        const tooltip_options = options.tooltip_options || {}
         const map_position = options.map_position || self.initial_map_data
         const map_container = options.map_container || self.map_container
         const container = options.container
@@ -123,6 +130,8 @@ function map_factory() {
         self.map_container = map_container
         self.container = container
         self.popup_builder = popup_builder
+        self.tooltip_builder = tooltip_builder
+        self.tooltip_options = tooltip_options
         self.popup_options = popup_options
         self.icon_main = icon_main
         self.legend = legend
@@ -242,13 +251,32 @@ function map_factory() {
                 : self.group_by_place(data)
             const group_data_length = group_data.length
 
-            // create marker. Build marker with custom icon and a lazy popup
-            // (popup content is only built by Leaflet when the popup is actually opened,
-            // instead of eagerly for every marker up front)
-            const create_marker = function (element, latlng, marker_icon) {
-                const marker = L.marker(latlng, { icon: marker_icon })
-                    .bindPopup(function () { return self.popup_builder(element) }, self.popupOptions)
-                marker.on('mousedown', function (e) {
+            // create marker. Build marker with custom icon, popup (click)
+            // and tooltip (hover - lightweight preview of what's at this
+            // location, built from data already on hand so no extra fetch
+            // is needed just to hover)
+            // accessible name of a marker (it is focusable): how many records it holds
+            const marker_name = function (element) {
+                const n = (element.group && element.group.length) || 1
+                return (tstring.map_marker || '{n} records here').replace('{n}', n)
+            }
+
+            // tooltip options. Defaults, plus the optional custom ones received on init (like a className)
+            const tooltip_options = Object.assign({
+                direction: 'top',
+                offset: [0, -20],
+                sticky: false
+            }, self.tooltip_options)
+
+            const create_marker = function (element, latlng, marker_icon, popup, tooltip_content) {
+                const marker = L.marker(latlng, { icon: marker_icon, alt: marker_name(element) })
+                if (popup) {
+                    marker.bindPopup(popup, self.popupOptions)
+                }
+                if (tooltip_content) {
+                    marker.bindTooltip(tooltip_content, tooltip_options)
+                }
+                marker.on('click', function (e) { // click also fires on Enter (keyboard), unlike mousedown
                     // event publish map_selected_marker
                     event_manager.publish('map_selected_marker', {
                         item: element,
@@ -268,6 +296,15 @@ function map_factory() {
                     ? L.icon(element.marker_icon)
                     : self.icon_main // already parsed on init
 
+                const tooltip_content = self.tooltip_builder ? self.tooltip_builder(element) : null
+
+                // popup (click). None when the caller disabled it (popup_builder: false).
+                // Lazy: Leaflet calls this function to build the content only when the popup is
+                // actually opened, instead of eagerly for every marker up front
+                const popup = self.popup_builder
+                    ? function () { return self.popup_builder(element) }
+                    : null
+
                 if (element.geojson) {
 
                     for (let k = 0; k < element.geojson.length; k++) {
@@ -276,14 +313,20 @@ function map_factory() {
 
                         const marker = L.geoJSON(geojsonFeature, {
                             pointToLayer: function (feature, latlng) {
-                                return L.marker(latlng, { icon: marker_icon })
+                                // return create_marker(element, latlng, marker_icon, popup)
+                                return L.marker(latlng, { icon: marker_icon, alt: marker_name(element) })
                             },
                             onEachFeature: function (feature, layer) {
-                                layer.bindPopup(function () { return self.popup_builder(element) }, self.popupOptions)
+                                if (popup) {
+                                    layer.bindPopup(popup, self.popupOptions)
+                                }
+                                if (tooltip_content) {
+                                    layer.bindTooltip(tooltip_content, tooltip_options)
+                                }
                             }
                         })
 
-                        marker.on('mousedown', function (e) {
+                        marker.on('click', function (e) { // click also fires on Enter (keyboard), unlike mousedown
                             // event publish map_selected_marker
                             event_manager.publish('map_selected_marker', {
                                 item: element,
@@ -296,7 +339,7 @@ function map_factory() {
 
                 } else {
 
-                    const marker = create_marker(element, [element.lat, element.lon], marker_icon)
+                    const marker = create_marker(element, [element.lat, element.lon], marker_icon, popup, tooltip_content)
                     ar_markers.push(marker)
                 }
             }
@@ -398,16 +441,22 @@ function map_factory() {
         for (let i = 0; i < data_length; i++) {
 
             const element = data[i]
-            const geojson = element.geojson
+            // skip malformed geodata instead of breaking the whole map
+            const geojson = Array.isArray(element.geojson) ? element.geojson : []
             const geojson_length = geojson.length
 
             for (let k = 0; k < geojson_length; k++) {
 
-                const features = geojson[k].layer_data.features
+                const features = geojson[k] && geojson[k].layer_data && Array.isArray(geojson[k].layer_data.features)
+                    ? geojson[k].layer_data.features
+                    : []
 
                 for (let g = 0; g < features.length; g++) {
 
-                    const coordinates = features[g].geometry.coordinates
+                    const coordinates = features[g] && features[g].geometry ? features[g].geometry.coordinates : null
+                    if (!Array.isArray(coordinates) || coordinates.length < 2) {
+                        continue
+                    }
                     const lat = coordinates[0]
                     const lon = coordinates[1]
 
@@ -454,6 +503,65 @@ function map_factory() {
 
         return popup_wrapper
     }//end build_popup_content
+
+
+
+    /**
+    * BUILD_TOOLTIP_CONTENT
+    * Lightweight hover preview, built only from data already available at
+    * marker-creation time (title + count of records at this location) -
+    * no extra fetch needed just to hover, unlike the click popup which can
+    * trigger load_marker_details() for richer info.
+    * Send callback option (tooltip_builder) to overwrite current function.
+    */
+    this.build_tooltip_content = function (data) {
+
+        const group = data.group || []
+        const group_length = group.length
+
+        if (group_length < 1) {
+            return ''
+        }
+
+        const max_titles = 2
+        const max_title_length = 70
+
+        const tooltip_wrapper = common.create_dom_element({
+            element_type: "div",
+            class_name: "map_tooltip"
+        })
+
+        const list = common.create_dom_element({
+            element_type: "ul",
+            class_name: "map_tooltip__list",
+            parent: tooltip_wrapper
+        })
+
+        const to = Math.min(max_titles, group_length)
+        for (let i = 0; i < to; i++) {
+            const item = group[i]
+            let title = item.title || item.name || (item.tpl + ' - ' + item.section_id)
+            if (title.length > max_title_length) {
+                title = title.substring(0, max_title_length).trim() + '...'
+            }
+            common.create_dom_element({
+                element_type: "li",
+                inner_html: title,
+                parent: list
+            })
+        }
+
+        if (group_length > max_titles) {
+            common.create_dom_element({
+                element_type: "div",
+                class_name: "map_tooltip__more",
+                inner_html: "+" + (group_length - max_titles),
+                parent: tooltip_wrapper
+            })
+        }
+
+        return tooltip_wrapper
+    }//end build_tooltip_content
 
 
 

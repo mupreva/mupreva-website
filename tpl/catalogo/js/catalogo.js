@@ -88,19 +88,28 @@ var catalog = {
         "periodo_data",
         "periodo",
         "geolocalizacion",
-        "geolocalizacion_produccion"
+        "geolocalizacion_produccion",
+        // place hierarchy and its ids: gallery place line (page.place_label)
+        "lugar",
+        "lugar_data"
     ],
 
     // fields (lightweight set used for map view - markers only, no images/metadata)
+    // lugar / lugar_produccion_literal: place name shown on marker hover
+    // lugar_produccion: production place id, to get its name when the literal is empty
     ar_fields_map: [
         "section_id",
         "titulo",
         "section_tipo",
         "geolocalizacion",
-        "geolocalizacion_produccion"
+        "geolocalizacion_produccion",
+        "lugar",
+        "lugar_produccion",
+        "lugar_produccion_literal"
     ],
 
-    // marker_details_cache. In-memory cache of fetched marker detail data, keyed by section_id
+    // marker_details_cache. In-memory cache of fetched marker detail data, keyed by tpl + section_id
+    // (see marker_details_key): objects, pictures... can share the same section_id
     marker_details_cache: {},
 
     // tpl_to_table. Maps a template code (tpl) back to its Dedalo table name, mirrors catalogo_elemento.php's area_name switch
@@ -173,15 +182,6 @@ var catalog = {
             self.catalog_config.ar_tables = params.get('filter').split(',');
         }
 
-        // limit (read cookie 'catalog_config' for possible previous values)
-        const limit =
-            self.catalog_config.pagination &&
-            self.catalog_config.pagination.limit
-                ? self.catalog_config.pagination.limit
-                : self.view_mode === "timeline" || self.view_mode === "map"
-                ? 0
-                : 18;
-
         // q case
         if (q && q.length > 0) {
             self.view_mode = "list";
@@ -192,6 +192,15 @@ var catalog = {
                 "documents_catalog",
             ];
         }
+
+        // limit (read cookie 'catalog_config' for possible previous values)
+        const limit =
+            self.view_mode === "timeline" || self.view_mode === "map"
+                ? 0
+                : self.catalog_config.pagination &&
+                  self.catalog_config.pagination.limit
+                ? self.catalog_config.pagination.limit
+                : 18;
 
         // offset
         const offset = 0;
@@ -407,10 +416,12 @@ var catalog = {
         const active = list_mode_group.querySelector(".active");
         if (active) {
             active.classList.remove("active");
+            active.setAttribute("aria-pressed", "false");
             const imgActive = active.querySelector("img");
             imgActive.src = imgActive.dataset.srcOff;
         }
         element.classList.add("active");
+        element.setAttribute("aria-pressed", "true");
         const imgElement = element.querySelector("img");
         imgElement.src = imgElement.dataset.srcOn;
 
@@ -451,7 +462,7 @@ var catalog = {
             <div class="columns">
                 <div class="column">
                     <div class="field">
-                        <label class="label is-sr-only" for="cercaPub">${tstring.collection_seach_label}</label>
+                        <label class="label is-sr-only" for="global_search">${tstring.collection_seach_label}</label>
                         <div class="control">
                             <input type="search" name="cercaPub" id="global_search" placeholder="${tstring.collection_seach_placeholder}" value="" class="input">
                         </div>
@@ -542,14 +553,15 @@ var catalog = {
                         </div>
                     </div>
                     <div  class="column is-half-tablet is-one-third-desktop is-one-quarter-widescreen is-one-fifth-fullhd">
-                        <div class="date-slider-labels mb-2">
-                            <input type="number" id="date-slider-min" />
-                            <span class="is-size-6 has-text-weight-medium">${tstring.collection_period_label}</span>
-                            <input type="number" id="date-slider-max" />
+                        <div class="date-slider-labels mb-2" role="group" aria-labelledby="date-slider-label">
+                            <input type="number" id="date-slider-min" aria-label="${tstring.date_from}" />
+                            <span class="is-size-6 has-text-weight-medium" id="date-slider-label">${tstring.collection_period_label}</span>
+                            <input type="number" id="date-slider-max" aria-label="${tstring.date_to}" />
                         </div>
-                        <div class="date-slider-container">
-                            <input type="range" id="date-slider-left" />
-                            <input type="range" id="date-slider-right" />
+                        <!-- the year fields above do the same as the sliders, so the sliders are mouse-only -->
+                        <div class="date-slider-container" aria-hidden="true">
+                            <input type="range" id="date-slider-left" tabindex="-1" />
+                            <input type="range" id="date-slider-right" tabindex="-1" />
                             <div class="date-slider-track"></div>
                             <div class="date-slider-range" id="date-slider-range"></div>
                         </div>
@@ -598,19 +610,19 @@ var catalog = {
             </div>
             <ul class="is-flex gap-5" id="mode_group">
                 <li>
-                    <button type="button" id="button_list" class="button button--icon">
-                        <img src="/assets/img/galeria-inactiu.svg" data-src-on="/assets/img/galeria-actiu.svg" data-src-off="/assets/img/galeria-inactiu.svg" title="${tstring.show_list}" width="34" height="34">
+                    <button type="button" id="button_list" class="button button--icon" aria-label="${tstring.show_list}" aria-pressed="false">
+                        <img src="/assets/img/galeria-inactiu.svg" data-src-on="/assets/img/galeria-actiu.svg" data-src-off="/assets/img/galeria-inactiu.svg" alt="" width="34" height="34">
                     </button>
                 </li>
                 <li>
-                    <button type="button" id="button_timeline" class="button button--icon">
-                        <img src="/assets/img/linia-temps-inactiu.svg" data-src-on="/assets/img/linia-temps-actiu.svg" data-src-off="/assets/img/linia-temps-inactiu.svg" title="${tstring.show_timeline}" width="34" height="34">
+                    <button type="button" id="button_timeline" class="button button--icon" aria-label="${tstring.show_timeline}" aria-pressed="false">
+                        <img src="/assets/img/linia-temps-inactiu.svg" data-src-on="/assets/img/linia-temps-actiu.svg" data-src-off="/assets/img/linia-temps-inactiu.svg" alt="" width="34" height="34">
 
                     </button>
                 </li>
                 <li>
-                    <button type="button" id="button_map" class="button button--icon">
-                        <img src="/assets/img/mapa-inactiu.svg" data-src-on="/assets/img/mapa-actiu.svg" data-src-off="/assets/img/mapa-inactiu.svg" title="${tstring.show_map}" width="34" height="34">
+                    <button type="button" id="button_map" class="button button--icon" aria-label="${tstring.show_map}" aria-pressed="false">
+                        <img src="/assets/img/mapa-inactiu.svg" data-src-on="/assets/img/mapa-actiu.svg" data-src-off="/assets/img/mapa-inactiu.svg" alt="" width="34" height="34">
                     </button>
                 </li>
             </ul>
@@ -898,6 +910,10 @@ var catalog = {
             });
 
             const limit = currentForm.querySelector("#input_limit");
+            const saved_limit = self.catalog_config.pagination && self.catalog_config.pagination.limit;
+            if (saved_limit && limit.querySelector(`option[value="${saved_limit}"]`)) {
+                limit.value = String(saved_limit);
+            }
             limit.addEventListener("change", function () {
                 self.pagination.limit = this.value;
                 self.set_config({
@@ -1004,6 +1020,7 @@ var catalog = {
             const button_list_mode = currentForm.querySelector("#button_list");
             if (self.view_mode === "list") {
                 button_list_mode.classList.add("active");
+                button_list_mode.setAttribute("aria-pressed", "true");
                 const imgElement = button_list_mode.querySelector("img");
                 imgElement.src = imgElement.dataset.srcOn;
             }
@@ -1017,6 +1034,7 @@ var catalog = {
                 currentForm.querySelector("#button_map");
             if (self.view_mode === "map") {
                 button_view_map_mode.classList.add("active");
+                button_view_map_mode.setAttribute("aria-pressed", "true");
                 const imgElement = button_view_map_mode.querySelector("img");
                 imgElement.src = imgElement.dataset.srcOn;
             }
@@ -1030,6 +1048,7 @@ var catalog = {
                 currentForm.querySelector("#button_timeline");
             if (self.view_mode === "timeline") {
                 button_view_timeline_mode.classList.add("active");
+                button_view_timeline_mode.setAttribute("aria-pressed", "true");
                 const imgElement =
                     button_view_timeline_mode.querySelector("img");
                 imgElement.src = imgElement.dataset.srcOn;
@@ -1049,12 +1068,11 @@ var catalog = {
             // set_view_mode event. Triggered when catalog instance property 'view_mode' changes its value across self.proxy
             event_manager.subscribe("set_view_mode", set_view_mode);
             function set_view_mode(mode) {
-                if (mode === "list") {
-                    input_limit_container.classList.remove("hide");
-                } else {
-                    input_limit_container.classList.add("hide");
-                }
+                const is_list = mode === "list";
+                input_limit_container.classList.toggle("is-flex", is_list);
+                input_limit_container.style.display = is_list ? "" : "none";
             }
+            set_view_mode(self.view_mode);
 
             resolve(self.form.node);
         });
@@ -1126,13 +1144,15 @@ var catalog = {
         const self = this;
         self.map_legend.innerHTML = '';
 
-        self.didSearchSomething = !!(self.form && typeof self.form.has_active_filters === 'function' && self.form.has_active_filters());
+        self.didSearchSomething = !!(self.form && typeof self.form.has_active_filters === 'function' && self.form.has_active_filters()) || self.dates_narrowed();
 
         return new Promise(function (resolve) {
             // options
             options = typeof options !== "undefined" ? options : {};
 
-            const order = options.order || "section_id ASC";
+            const order = options.order || (self.view_mode === "timeline"
+                ? "datacion_ini asc, datacion_fin asc"
+                : "section_id ASC");
             const limit = options.limit || self.pagination.limit;
             const offset = options.offset || self.pagination.offset;
 
@@ -1175,7 +1195,16 @@ var catalog = {
                     const resultsCountNode = document.createElement('p');
                     resultsCountNode.className = 'has-text-right';
                     resultsCountNode.textContent = `${total} ${(tstring.entries_found).toLowerCase()}`;
+                    common.announce(resultsCountNode.textContent);
                     rows_list_container.appendChild(resultsCountNode);
+                } else if (self.no_results_query) {
+                    // the search found nothing and random items are shown instead
+                    const noResultsNode = document.createElement('p');
+                    noResultsNode.className = 'has-text-weight-semibold';
+                    noResultsNode.textContent = tstring.search_no_results_random.replace('{q}', self.no_results_query);
+                    rows_list_container.appendChild(noResultsNode);
+                    common.announce(noResultsNode.textContent);
+                    self.no_results_query = null;
                 }
 
                 // fix response in each call
@@ -1223,6 +1252,18 @@ var catalog = {
     }, //end form_submit
 
     /**
+     * DATES_NARROWED
+     * True when the user has moved the date range away from the slider bounds
+     * @return bool
+     */
+    dates_narrowed: function () {
+        const d = this.form_dates_range;
+        const slider = document.getElementById("date-slider-left");
+        if (!slider || d.min === null || d.max === null) return false;
+        return d.min > Number(slider.min) || d.max < Number(slider.max);
+    }, //end dates_narrowed
+
+    /**
      * SEARCH_ROWS
      * Call to API and load JSON data results of search
      */
@@ -1263,7 +1304,7 @@ var catalog = {
         let dates_filter = null;
         const d = self.form_dates_range;
 
-        if(d.min && d.max) {
+        if (self.dates_narrowed()) {
             const ini_in_range = `(datacion_ini >= ${d.min} AND datacion_ini <= ${d.max})`;
             const fin_in_range = `(datacion_fin >= ${d.min} AND datacion_fin <= ${d.max})`;
             const both_contain_range = `(datacion_ini <= ${d.min} AND datacion_fin >= ${d.max})`;
@@ -1272,7 +1313,7 @@ var catalog = {
 
         const filters = [];
         if (parsed_filter) filters.push(`(${parsed_filter})`);
-        if (dates_filter && (parsed_filter && !parsed_filter.includes("section_id"))) filters.push(dates_filter);
+        if (dates_filter && !(parsed_filter && parsed_filter.includes("section_id"))) filters.push(dates_filter);
 
         let sql_filter = filters.join(' AND ');
 
@@ -1369,7 +1410,7 @@ var catalog = {
         const self = this;
 
         const to_fetch = group.filter(
-            (item) => !self.marker_details_cache[item.section_id]
+            (item) => !self.marker_details_cache[self.marker_details_key(item.tpl, item.section_id)]
         );
         if (to_fetch.length < 1) {
             return Promise.resolve();
@@ -1381,8 +1422,8 @@ var catalog = {
             const item = to_fetch[i];
             const table = self.tpl_to_table[item.tpl];
             if (!table) continue;
-            by_table[table] = by_table[table] || [];
-            by_table[table].push(item.section_id);
+            by_table[table] = by_table[table] || { tpl: item.tpl, ids: [] };
+            by_table[table].ids.push(item.section_id);
         }
 
         // one batched request per table present in the group
@@ -1390,8 +1431,8 @@ var catalog = {
             return page
                 .get_records({
                     table: table,
-                    ar_fields: "section_id, titulo, imagenes_identificativas",
-                    section_id: by_table[table].join(","),
+                    ar_fields: "section_id, titulo, imagenes_identificativas, lugar, lugar_data",
+                    section_id: by_table[table].ids.join(","),
                     resolve_portals_custom: {
                         imagenes_identificativas: "image",
                     },
@@ -1409,9 +1450,10 @@ var catalog = {
                             typeof identifying_images[0] !== "undefined"
                                 ? common.get_media_engine_url(identifying_images[0].image)
                                 : null;
-                        self.marker_details_cache[row.section_id] = {
+                        self.marker_details_cache[self.marker_details_key(by_table[table].tpl, row.section_id)] = {
                             title: row.titulo,
                             image_url: image_url,
+                            place: page.place_label(row),
                         };
                     }
                 });
@@ -1419,6 +1461,81 @@ var catalog = {
 
         return Promise.all(requests);
     }, //end load_marker_details
+
+    /**
+     * MARKER_DETAILS_KEY
+     * Key of marker_details_cache. section_id alone is not unique across tables
+     * (e.g. object tch1 22213 and picture tch100 22213), so the template is part of the key
+     * @return string
+     */
+    marker_details_key: function (tpl, section_id) {
+        return tpl + '_' + section_id;
+    }, //end marker_details_key
+
+    /**
+     * RESOLVE_PRODUCTION_PLACES
+     * Some records point to their production place ('lugar_produccion', like ["tchi1_351"]) without
+     * its name ('lugar_produccion_literal'), so their marker would have no hover label.
+     * Fetches those names from the places table (immovables) in one request and fills them in.
+     * On failure the rows are returned unchanged: the map is drawn anyway, only without those labels
+     * @param array rows - map rows from search_rows
+     * @return promise array rows - same rows, with a filled copy for each one whose name was found
+     */
+    resolve_production_places: function (rows) {
+        const place_prefix = "tchi1_"; // section_tipo of places (immovables)
+        rows = Array.isArray(rows) ? rows : []; // API error: rows is false
+
+        // place section_ids of each row that needs them
+        const ids_by_row = new Map();
+        rows.forEach((row) => {
+            if (!row.geolocalizacion_produccion || row.lugar_produccion_literal) {
+                return;
+            }
+            const ids = common
+                .parseJsonArray(row.lugar_produccion)
+                .filter((id) => typeof id === "string" && id.indexOf(place_prefix) === 0)
+                .map((id) => parseInt(id.slice(place_prefix.length), 10))
+                .filter((id) => id > 0);
+            if (ids.length > 0) {
+                ids_by_row.set(row, ids);
+            }
+        });
+
+        if (ids_by_row.size < 1) {
+            return Promise.resolve(rows);
+        }
+
+        const all_ids = Array.from(new Set([].concat(...ids_by_row.values())));
+
+        return page
+            .get_records({
+                table: "immovables",
+                ar_fields: ["section_id", "titulo"],
+                sql_filter: "section_id IN (" + all_ids.join(",") + ")",
+                parse: (result) => result,
+            })
+            .then((places) => {
+                if (!Array.isArray(places)) {
+                    return rows;
+                }
+                const names = new Map(
+                    places.map((place) => [parseInt(place.section_id, 10), place.titulo])
+                );
+                return rows.map((row) => {
+                    const ids = ids_by_row.get(row);
+                    const literal = ids
+                        ? ids.map((id) => names.get(id)).filter(Boolean).join(" | ")
+                        : "";
+                    return literal
+                        ? Object.assign({}, row, { lugar_produccion_literal: literal })
+                        : row;
+                });
+            })
+            .catch((error) => {
+                console.warn("resolve_production_places: names not loaded", error);
+                return rows;
+            });
+    }, //end resolve_production_places
 
     /**
      * GET_TABLES
@@ -1475,6 +1592,8 @@ var catalog = {
                         // clean form q item value
                         const global_search_form_item =
                             self.form.form_items.global_search;
+                        // remember the search to tell the user it found nothing
+                        self.no_results_query = global_search_form_item.node_input.value;
                         global_search_form_item.node_input.value = "";
                         global_search_form_item.q = "";
 
@@ -1546,7 +1665,8 @@ var catalog = {
                     }
                     break;
                 case "map":
-                    const map_data = page.parse_map_data(ar_rows); // prepares data to use in map
+                    // missing production place names, fetched while the base map is built
+                    const map_rows_ready = self.resolve_production_places(ar_rows);
                     //TODO: millorar mantenint el mapa anterior si ja n'hi ha, per evitar instanciar multiples mapes sense esborrar els anteriors event listeners i evitar memory leak
                     // self.map = self.map || new map_factory(); // creates / get existing instance of map
                     self.map = new map_factory(); // creates / get existing instance of map
@@ -1555,11 +1675,16 @@ var catalog = {
                             source_maps: page.maps_config.source_maps,
                             map_position: null,
                             container: target,
-                            popup_builder: page.map_popup_builder,
-                            popup_options: page.maps_config.popup_options,
+                            popup_builder: false, // click shows the records below the map, hover the place name
+                            tooltip_builder: page.map_place_tooltip_builder, // place of each record (lugar...)
+                            tooltip_options: { className: "map_place_tooltip" },
                         })
                         .then(function (leaflet_map) {
+                            return map_rows_ready;
+                        })
+                        .then(function (map_rows) {
                             // parse data points
+                            const map_data = page.parse_map_data(map_rows); // prepares data to use in map
                             self.map
                                 .parse_data_to_map(map_data)
                                 .then(function (map_node) {
@@ -1569,9 +1694,9 @@ var catalog = {
 
                     var legendContent = htmlTemplate(`
                         <p>
-                            <img src="${page_globals.__WEB_TEMPLATE_WEB__ + "/assets/img/map/point_orange.png"}" style="width: 27px; height: 23px;">
+                            <img src="${page_globals.__WEB_TEMPLATE_WEB__ + "/assets/img/map/point_orange.png"}" alt="" style="width: 27px; height: 23px;">
                             ${tstring.location_discovery}
-                            <img src="${page_globals.__WEB_TEMPLATE_WEB__ + "/assets/img/map/point_blue.png"}" style="width: 27px; height: 23px;">
+                            <img src="${page_globals.__WEB_TEMPLATE_WEB__ + "/assets/img/map/point_blue.png"}" alt="" style="width: 27px; height: 23px;">
                             ${tstring.location_production}
                         </p>`)
                     self.map_legend.innerHTML = '';
@@ -1608,19 +1733,21 @@ var catalog = {
                             ${self.map_marker_results.map(function(data){
                                 const url = page_globals.__WEB_ROOT_WEB__ + '/' + data.tpl + '/' + data.section_id;
                                 // full detail (title + thumbnail), populated after load_marker_details() resolves
-                                const details = self.marker_details_cache[data.section_id];
+                                const details = self.marker_details_cache[self.marker_details_key(data.tpl, data.section_id)];
                                 var image_url = '/assets/img/placeholder.png';
                                 if (details && details.image_url) {
                                     image_url = details.image_url;
                                 }
                                 const title = (details && details.title) ? details.title : data.title;
+                                // place line, same as in the list view (see page.place_label)
+                                const place = details && details.place ? details.place : '';
                                 return `
                                 <li class="${data.tpl}">
                                     <a href="${url}" target="_blank">
                                         <figure>
                                             <img loading="lazy" src="${image_url}" alt="">
-                                            ${(title)?`
-                                            <figcaption>${title}</figcaption>
+                                            ${(title || place)?`
+                                            <figcaption>${title || ''}${place ? `<span class="galeria__place">${common.attr(place)}</span>` : ''}</figcaption>
                                             `:''}
                                         </figure>
                                     </a>
@@ -1702,21 +1829,17 @@ var catalog = {
             row.tpl +
             "/" +
             row.section_id;
-        var image_url = "/assets/img/placeholder.png";
-        if (row.imagenes_identificativas.length > 0) {
-            image_url =
-                __WEB_MEDIA_ENGINE_URL__ +
-                row.imagenes_identificativas[0].image;
-        }
+        var image_url = common.first_image_url(row.imagenes_identificativas);
+        const place = page.place_label(row);
         return htmlTemplate(`
         <li class="${row.tpl}">
             <a href="${url}" target="_blank">
                 <figure>
                     <img loading="lazy" src="${image_url}" alt="">
                     ${
-                        row.titulo
+                        row.titulo || place
                             ? `
-                    <figcaption>${row.titulo}</figcaption>
+                    <figcaption>${row.titulo || ""}${place ? `<span class="galeria__place">${common.attr(place)}</span>` : ""}</figcaption>
                     `
                             : ""
                     }
@@ -1906,9 +2029,11 @@ var catalog = {
                 more_node.addEventListener("click", function () {
                     const _from = parseInt(this.offset);
                     const _to = data_group_length; // view all in one click
+                    const focus_first_new = common.remember_focusables(block_content);
                     iterate(_from, _to);
 
                     this.remove();
+                    focus_first_new();
                 });
             }
 

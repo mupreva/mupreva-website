@@ -19,6 +19,9 @@ var catalog = {
     map_marker_results: null,
     reset_map_results: null,
 
+    // marker_details_cache. In-memory cache of fetched marker detail data, keyed by section_id
+    marker_details_cache: {},
+
     // export_data_container
     export_data_container: null,
 
@@ -53,6 +56,12 @@ var catalog = {
     // pagination
     pagination: null,
 
+    // page_limit. Fixed number of sites per page in list mode
+    page_limit: 18,
+
+    // list_order. Stable order so pagination does not repeat or skip sites
+    list_order: "titulo ASC, section_id ASC",
+
     // prev_filter. Stores search filter to compare with the new one
     prev_filter: false,
 
@@ -83,8 +92,16 @@ var catalog = {
         "periodo_data",
         "periodo",
         "geolocalizacion",
-        "relations"
+        "lugar", // place hierarchy of the site: gallery place line (page.place_label) and map hover fallback
+        "lugar_data", // ids of the place hierarchy (see page.place_label)
+        "relations",
+        // related objects/pictures and sub-sites, to find an image (see load_related_image)
+        "patrimonio_mueble",
+        "children_id"
     ],
+
+    // related_image_cache. Promise of the image url found by load_related_image, keyed by site section_id
+    related_image_cache: {},
 
     // catalog loaded items
     loaded_items: null,
@@ -118,8 +135,9 @@ var catalog = {
         // set config
         self.set_config();
 
-        // fix mode
-        self.view_mode = self.catalog_config.view_mode
+        // fix mode. catalog_config is shared with /catalogo, which can save modes this page does not
+        // have (timeline): only list and map are valid here
+        self.view_mode = ["list", "map"].includes(self.catalog_config.view_mode)
             ? self.catalog_config.view_mode
             : "list";
 
@@ -142,14 +160,8 @@ var catalog = {
             self.catalog_config.ar_tables = params.get('filter').split(',');
         }
 
-        // limit (read cookie 'catalog_config' for possible previous values)
-        const limit =
-            self.catalog_config.pagination &&
-            self.catalog_config.pagination.limit
-                ? self.catalog_config.pagination.limit
-                : self.view_mode === "map"
-                ? 0
-                : 18;
+        // limit. Fixed page size in list mode (the whole list is paginated); map loads all
+        const limit = self.view_mode === "map" ? 0 : self.page_limit;
 
         // q case
         if (q && q.length > 0) {
@@ -188,7 +200,7 @@ var catalog = {
                 case "map":
                     return "section_id ASC";
                 default:
-                    return "RAND()";
+                    return self.list_order;
             }
         })();
 
@@ -204,7 +216,7 @@ var catalog = {
                 limit: limit,
             });
         } else {
-            // defaul random search
+            // default search: the whole list, paginated
             self.default_submit = true;
             self.form_submit({
                 order: order,
@@ -223,7 +235,12 @@ var catalog = {
         function selected_marker(data) {
             //console.log(" selected_marker data:", data);
             self.map_marker_results = data.item.group;
+            // render immediately with lightweight data (title + placeholder thumb)
             self.reset_map_results();
+            // then fetch full detail (images) for this marker's records and re-render
+            self.load_marker_details(data.item.group).then(function () {
+                self.reset_map_results();
+            });
         }
         // event map_popup_selected_item
         event_manager.subscribe(
@@ -355,17 +372,20 @@ var catalog = {
         const active = list_mode_group.querySelector(".active");
         if (active) {
             active.classList.remove("active");
+            active.setAttribute("aria-pressed", "false");
             const imgActive = active.querySelector("img");
             imgActive.src = imgActive.dataset.srcOff;
         }
         element.classList.add("active");
+        element.setAttribute("aria-pressed", "true");
         const imgElement = element.querySelector("img");
         imgElement.src = imgElement.dataset.srcOn;
 
         switch (view_mode) {
             case "list":
                 // fix limit again (is removed by map and timeline modes)
-                self.pagination.limit = 18;
+                self.pagination.limit = self.page_limit;
+                self.pagination.offset = 0;
                 self.map_results_list_container.innerHTML = "";
                 // launch a new random search
                 return self.form_submit();
@@ -392,7 +412,7 @@ var catalog = {
             <div class="columns">
                 <div class="column">
                     <div class="field">
-                        <label class="label is-sr-only" for="cercaPub">${tstring.immovable_seach_placeholder}</label>
+                        <label class="label is-sr-only" for="global_search">${tstring.immovable_seach_placeholder}</label>
                         <div class="control">
                             <input type="search" name="cercaPub" id="global_search" placeholder="${tstring.immovable_seach_placeholder}" value="" class="input">
                         </div>
@@ -402,70 +422,17 @@ var catalog = {
                     <button type="submit" class="button">${tstring.search_button}</button>
                 </div>
             </div>
-            <details>
-                <summary>${tstring.advanced_search}</summary>
-                <div class="columns is-multiline">
-                    <div class="column is-half-tablet is-one-third-desktop is-one-quarter-widescreen is-one-fifth-fullhd">
-                        <div class="field">
-                            <label class="label is-sr-only" for="section_id">${tstring.collection_id_label}</label>
-                            <div class="control">
-                                <input type="search" name="cercaNum" id="section_id" placeholder="${tstring.collection_id_label}" value="" class="input is-small">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="column is-half-tablet is-one-third-desktop is-one-quarter-widescreen is-one-fifth-fullhd">
-                        <div class="field">
-                            <label class="label is-sr-only" for="title">${tstring.collection_title_label}</label>
-                            <div class="control">
-                                <input type="search" name="cercaTitol" id="title" placeholder="${tstring.collection_title_label}" value="" class="input is-small">
-                            </div>
-                        </div>
-                    </div>
-                    <div class="column is-half-tablet is-one-third-desktop is-one-quarter-widescreen is-one-fifth-fullhd">
-                        <div class="field">
-                            <label class="label is-sr-only" for="period">${tstring.collection_period_label}</label>
-                            <div class="control">
-                                <input type="input" name="cercaPeriode" id="period" placeholder="${tstring.collection_period_label}" value="" class="input is-small">
-                                <div class="container_values"></div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="column is-half-tablet is-one-third-desktop is-one-quarter-widescreen is-one-fifth-fullhd">
-                        <div class="field">
-                            <label class="label is-sr-only" for="typology">${tstring.collection_typology_label}</label>
-                            <div class="control">
-                                <input type="input" name="cercaTipologia" id="typology" placeholder="${tstring.collection_typology_label}" value="" class="input is-small">
-                                <div class="container_values"></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </details>
         </div>
-        <div class="is-flex is-justify-content-space-between is-align-items-center is-flex-wrap-wrap gap-3">
-            <div class="field is-flex is-align-items-center mb-0 gap-2" id="limit_container">
-                <label class="label mb-0" for="input_limit">${tstring.collection_input_limit}</label>
-                <div class="control">
-                    <div class="select select--simple is-flex is-align-items-center">
-                        <select id="input_limit" name="registres">
-                            <option value="18">18</option>
-                            <option value="30">30</option>
-                            <option value="40">40</option>
-                            <option value="80">80</option>
-                            <option value="100">100</option>
-                        </select>
-                    </div>
-                </div>
-            </div>
+        <div class="is-flex is-justify-content-flex-end is-align-items-center is-flex-wrap-wrap gap-3">
             <ul class="is-flex gap-5" id="mode_group">
                 <li>
-                    <button type="button" id="button_list" class="button button--icon">
-                        <img src="/assets/img/galeria-inactiu.svg" data-src-on="/assets/img/galeria-actiu.svg" data-src-off="/assets/img/galeria-inactiu.svg" title="${tstring.show_list}" width="34" height="34">
+                    <button type="button" id="button_list" class="button button--icon" aria-label="${tstring.show_list}" aria-pressed="false">
+                        <img src="/assets/img/galeria-inactiu.svg" data-src-on="/assets/img/galeria-actiu.svg" data-src-off="/assets/img/galeria-inactiu.svg" alt="" width="34" height="34">
                     </button>
                 </li>
                 <li>
-                    <button type="button" id="button_map" class="button button--icon">
-                        <img src="/assets/img/mapa-inactiu.svg" data-src-on="/assets/img/mapa-actiu.svg" data-src-off="/assets/img/mapa-inactiu.svg" title="${tstring.show_map}" width="34" height="34">
+                    <button type="button" id="button_map" class="button button--icon" aria-label="${tstring.show_map}" aria-pressed="false">
+                        <img src="/assets/img/mapa-inactiu.svg" data-src-on="/assets/img/mapa-actiu.svg" data-src-off="/assets/img/mapa-inactiu.svg" alt="" width="34" height="34">
                     </button>
                 </li>
             </ul>
@@ -520,107 +487,6 @@ var catalog = {
                 self.form_submit();
             });
 
-            // ID
-            self.form.item_factory({
-                id: "section_id",
-                name: "section_id",
-                q_column: "section_id",
-                eq: "=",
-                eq_in: "",
-                eq_out: "",
-                node_input: currentForm.querySelector("#section_id"),
-            });
-
-            // title
-            self.form.item_factory({
-                id: "titulo",
-                name: "titulo",
-                q_column: "titulo",
-                eq: "MATCH",
-                eq_in: "",
-                eq_out: "",
-                node_input: currentForm.querySelector("#title"),
-                /*callback: function (form_item) {
-                    self.form.activate_autocomplete({
-                        form_item: form_item,
-                        table: self.get_tables,
-                        limit: 60,
-                        parse_result: function (ar_result, term) {
-                            return self.parse_autocomplete_result(
-                                ar_result,
-                                term,
-                                false
-                            );
-                        },
-                    });
-                },*/
-            });
-
-            // periodo
-            self.form.item_factory({
-                id: "periodo",
-                name: "periodo",
-                q_column: "periodo",
-                q_splittable: true,
-                value_split: ', ',
-                eq: "LIKE",
-                q_selected_eq: "LIKE",
-                eq_in: "%",
-                eq_out: "%",
-                node_input: currentForm.querySelector("#period"),
-                node_values: currentForm.querySelector('#period').closest('.control').querySelector('.container_values'),
-                callback: function (form_item) {
-                    self.form.activate_autocomplete({
-                        form_item: form_item,
-                        table: self.get_tables,
-                        limit: 60,
-                        parse_result: function (ar_result, term) {
-                            return self.parse_autocomplete_result(
-                                ar_result,
-                                term,
-                                false
-                            );
-                        },
-                    });
-                },
-            });
-
-            // tipologia
-            self.form.item_factory({
-                id: "tipologia",
-                name: "tipologia",
-                q_column: "tipologia",
-                q_splittable: true,
-                value_split: ', ',
-                eq: "LIKE",
-                q_selected_eq: "LIKE",
-                eq_in: "%",
-                eq_out: "%",
-                node_input: currentForm.querySelector("#typology"),
-                node_values: currentForm.querySelector('#typology').closest('.control').querySelector('.container_values'),
-                callback: function (form_item) {
-                    self.form.activate_autocomplete({
-                        form_item: form_item,
-                        table: self.get_tables,
-                        limit: 60,
-                        parse_result: function (ar_result, term) {
-                            return self.parse_autocomplete_result(
-                                ar_result,
-                                term,
-                                false
-                            );
-                        },
-                    });
-                },
-            });
-
-            const limit = currentForm.querySelector("#input_limit");
-            limit.addEventListener("change", function () {
-                self.pagination.limit = this.value;
-                self.set_config({
-                    pagination: self.pagination,
-                });
-            });
 
             const table_selector_container =
                 currentForm.querySelector("#table_selector");
@@ -657,6 +523,7 @@ var catalog = {
             const button_list_mode = currentForm.querySelector("#button_list");
             if (self.view_mode === "list") {
                 button_list_mode.classList.add("active");
+                button_list_mode.setAttribute("aria-pressed", "true");
                 const imgElement = button_list_mode.querySelector("img");
                 imgElement.src = imgElement.dataset.srcOn;
             }
@@ -670,6 +537,7 @@ var catalog = {
                 currentForm.querySelector("#button_map");
             if (self.view_mode === "map") {
                 button_view_map_mode.classList.add("active");
+                button_view_map_mode.setAttribute("aria-pressed", "true");
                 const imgElement = button_view_map_mode.querySelector("img");
                 imgElement.src = imgElement.dataset.srcOn;
             }
@@ -682,18 +550,6 @@ var catalog = {
             // add node
             self.form.node = currentForm;
 
-            const input_limit_container =
-                currentForm.querySelector("#limit_container");
-
-            // set_view_mode event. Triggered when catalog instance property 'view_mode' changes its value across self.proxy
-            event_manager.subscribe("set_view_mode", set_view_mode);
-            function set_view_mode(mode) {
-                if (mode === "list") {
-                    input_limit_container.classList.remove("hide");
-                } else {
-                    input_limit_container.classList.add("hide");
-                }
-            }
 
             resolve(self.form.node);
         });
@@ -765,7 +621,12 @@ var catalog = {
         const self = this;
         self.map_legend.innerHTML = '';
 
-        const form_inputs = document.querySelectorAll('input, select, textarea, button');
+        // block a second search while this one runs: only the controls of the page content that are
+        // enabled now, and never the one with the focus (disabling it would drop the keyboard focus)
+        const form_inputs = Array.from(document.querySelectorAll('main input, main select, main textarea, main button'))
+            .filter(function (input) {
+                return !input.disabled && input !== document.activeElement;
+            });
         form_inputs.forEach(function (input) {
             input.disabled = true;
         });
@@ -776,7 +637,7 @@ var catalog = {
             // options
             options = typeof options !== "undefined" ? options : {};
 
-            const order = options.order || "section_id ASC";
+            const order = options.order || (self.view_mode === "map" ? "section_id ASC" : self.list_order);
             const limit = options.limit || self.pagination.limit;
             const offset = options.offset || self.pagination.offset;
 
@@ -814,11 +675,12 @@ var catalog = {
                 //order: (self.view_mode === 'map') ? null : order
                 order: order,
             }).then((response) => {
-                if(!self.default_submit) {
+                if (self.view_mode === "list") {
                     const total = response.total || response.result.length || 0;
                     const resultsCountNode = document.createElement('p');
                     resultsCountNode.className = 'has-text-right';
                     resultsCountNode.textContent = `${total} ${(tstring.entries_found).toLowerCase()}`;
+                    common.announce(resultsCountNode.textContent);
                     rows_list_container.appendChild(resultsCountNode);
                 }
 
@@ -901,10 +763,9 @@ var catalog = {
         // const parsed_filter	= page.parse_sql_filter(filter, group)
         const parsed_filter = self.form.parse_sql_filter(filter, group);
         const has_periodo_data = '(periodo_data IS NOT NULL)';
-        const is_destacado = '(destacado = "Sí" OR section_tipo = "tchi1")';
-
+        // only highlighted sites are listed
         const filters = [
-            'tipologia_data like "%\\"2\\"%"'
+            'Highlight = "Sí"'
         ];
         if (parsed_filter) filters.push(`(${parsed_filter})`);
         let sql_filter = filters.join(' AND ');
@@ -917,9 +778,7 @@ var catalog = {
 
         // timeline case
         if (self.view_mode === "timeline") {
-            sql_filter = sql_filter
-                ? `${sql_filter} AND ${is_destacado} AND ${has_periodo_data}`
-                : `${is_destacado} AND ${has_periodo_data}`;
+            sql_filter = `${sql_filter} AND ${has_periodo_data}`;
             limit = 0;
             offset = 0;
             count = false;
@@ -993,6 +852,57 @@ var catalog = {
     }, //end get_tables
 
     /**
+     * LOAD_MARKER_DETAILS
+     * The map only loads lightweight marker data (section_id, tpl, title -
+     * see page.parse_map_data), so the "results below the map" gallery has
+     * no image to show until this batch-fetches the full record (title +
+     * identifying image) for a clicked marker's group of records. Results
+     * are cached in marker_details_cache so repeated clicks on the same
+     * marker are instant. Sites are always table 'immovables' here, so
+     * unlike catalogo.js's equivalent this doesn't need to dispatch by tpl.
+     * @param array group - array of {section_id, tpl, title} lightweight records
+     * @return promise
+     */
+    load_marker_details: function (group) {
+        const self = this;
+
+        const to_fetch = group.filter(
+            (item) => !self.marker_details_cache[item.section_id]
+        );
+        if (to_fetch.length < 1) {
+            return Promise.resolve();
+        }
+
+        const ids = to_fetch.map((item) => item.section_id);
+
+        return page.get_records({
+            table: 'immovables',
+            ar_fields: "section_id, titulo, imagenes_identificativas, relations, lugar, lugar_data",
+            section_id: ids.join(','),
+            resolve_portals_custom: {
+                imagenes_identificativas: "image",
+            },
+        }).then(function (rows) {
+            rows = rows || [];
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i];
+                const identifying_images = row.imagenes_identificativas || [];
+                // same priority as list_row_builder: the site's own
+                // identifying image first, then a related tch1/tch100
+                // image when it has none of its own
+                const image_url = typeof identifying_images[0] !== "undefined"
+                    ? common.get_media_engine_url(identifying_images[0].image)
+                    : self.resolve_relations_fallback_image(row.relations);
+                self.marker_details_cache[row.section_id] = {
+                    title: row.titulo,
+                    image_url: image_url,
+                    place: page.place_label(row),
+                };
+            }
+        });
+    }, //end load_marker_details
+
+    /**
      * RENDER_DATA
      * Render received DB data based on 'view_mode' (list, map, timeline)
      * @return bool
@@ -1024,10 +934,8 @@ var catalog = {
 
                         // exec default random search
                         self.default_submit = true;
-                        self.form_submit({
-                            order: "RAND()",
-                            limit: self.limit,
-                        });
+                        self.pagination.offset = 0;
+                        self.form_submit();
                         resolve();
                         return;
                     }
@@ -1038,10 +946,7 @@ var catalog = {
                         self.export_data_container.classList.remove("is-hidden");
                     }
 
-                    const pagination =
-                        self.default_submit === true
-                            ? false
-                            : self.pagination;
+                    const pagination = self.pagination;
                     const list_data = page.parse_list_data(ar_rows); // prepares data to use in list
                     self.list = self.list || new list_factory(); // creates / get existing instance of list
                     self.list.init({
@@ -1078,8 +983,13 @@ var catalog = {
                             source_maps: page.maps_config.source_maps,
                             map_position: null,
                             container: target,
-                            popup_builder: page.map_popup_builder,
-                            popup_options: page.maps_config.popup_options,
+                            popup_builder: false, // click shows the sites below the map, hover the site name
+                            // the place of a site record is the site itself: its title,
+                            // or its town (lugar) when the title is empty
+                            tooltip_builder: function (element) {
+                                return page.map_place_tooltip_builder(element, ["title", "place"]);
+                            },
+                            tooltip_options: { className: "map_place_tooltip" },
                         })
                         .then(function (leaflet_map) {
                             // parse data points
@@ -1092,7 +1002,7 @@ var catalog = {
 
                     var legendContent = htmlTemplate(`
                         <p>
-                            <img src="${page_globals.__WEB_TEMPLATE_WEB__ + "/assets/img/map/point_orange.png"}" style="width: 27px; height: 23px;">
+                            <img src="${page_globals.__WEB_TEMPLATE_WEB__ + "/assets/img/map/point_orange.png"}" alt="" style="width: 27px; height: 23px;">
                             ${tstring.location}
                         </p>`)
                     self.map_legend.innerHTML = '';
@@ -1128,17 +1038,22 @@ var catalog = {
                         return htmlTemplate(`
                             ${self.map_marker_results.map(function(data){
                                 const url = page_globals.__WEB_ROOT_WEB__ + '/' + data.tpl + '/' + data.section_id;
-                                var image_url = '/assets/img/placeholder.png';
-                                if (data.identifying_images !== null && data.identifying_images !== '') {
-                                    image_url = data.identifying_images;
+                                var image_url = page_globals.__WEB_TEMPLATE_WEB__ + '/assets/img/placeholder.png';
+                                // populated asynchronously by load_marker_details() - may not
+                                // be in the cache yet on the first (lightweight) render
+                                const details = self.marker_details_cache[data.section_id];
+                                if (details && details.image_url) {
+                                    image_url = details.image_url;
                                 }
+                                // place line, same as in the list view (see page.place_label)
+                                const place = details && details.place ? details.place : '';
                                 return `
                                 <li class="${data.tpl}">
                                     <a href="${url}" target="_blank">
                                         <figure>
                                             <img loading="lazy" src="${image_url}" alt="">
-                                            ${(data.title)?`
-                                            <figcaption>${data.title}</figcaption>
+                                            ${(data.title || place)?`
+                                            <figcaption>${data.title || ''}${place ? `<span class="galeria__place">${common.attr(place)}</span>` : ''}</figcaption>
                                             `:''}
                                         </figure>
                                     </a>
@@ -1205,37 +1120,183 @@ var catalog = {
     }, //end render_data
 
     /**
+     * RESOLVE_RELATIONS_FALLBACK_IMAGE
+     * Shared by list_row_builder and load_marker_details: relations
+     * entries already carry their own resolved image (not just type/id
+     * references) - priority is tch1 (objects) first, tch100 (pictures)
+     * only when no tch1 relation has a usable image, and any other
+     * related type (tch300 documents, etc.) is never used as a fallback
+     * image source. A relation existing doesn't guarantee it has an image
+     * (some entries carry image: null), so both lists are filtered down
+     * to the ones that actually resolved to an image before picking.
+     * @param string relations_raw - raw JSON string from the 'relations' field
+     * @return string|null absolute image url, or null if none available
+     */
+    resolve_relations_fallback_image: function (relations_raw) {
+        if (!relations_raw) {
+            return null;
+        }
+
+        let relations = [];
+        try {
+            relations = JSON.parse(relations_raw) || [];
+        } catch (e) {
+            return null;
+        }
+
+        const tch1_with_image = relations.filter(function (relation) {
+            return relation && relation.section_tipo === "tch1" && relation.image;
+        });
+        const tch100_with_image = relations.filter(function (relation) {
+            return relation && relation.section_tipo === "tch100" && relation.image;
+        });
+        const candidates = tch1_with_image.length > 0 ? tch1_with_image : tch100_with_image;
+
+        if (candidates.length < 1) {
+            return null;
+        }
+
+        const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+        return __WEB_MEDIA_ENGINE_URL__ + chosen.image;
+    }, //end resolve_relations_fallback_image
+
+    /**
+     * LOAD_RELATED_IMAGE
+     * Last image fallback for a site without its own image nor a related one in 'relations'.
+     * Looks for one published record with an identifying image among, in this order:
+     * objects (tch1), pictures (tch100) and sub-sites (tchi1). Objects and pictures can be
+     * related to the site through its 'patrimonio_mueble' list or through their own place
+     * ('lugar_data' holds the whole place hierarchy, so it also finds those of its sub-places).
+     * Most related records are not published on the web, so usually nothing is found
+     * @param object row - site row (needs section_id, patrimonio_mueble, children_id)
+     * @return promise string|null absolute image url, or null when none is found
+     */
+    load_related_image: function (row) {
+        const self = this;
+
+        const site_id = parseInt(row.section_id, 10);
+        if (!(site_id > 0)) {
+            return Promise.resolve(null);
+        }
+        if (self.related_image_cache[site_id]) {
+            return self.related_image_cache[site_id];
+        }
+
+        // section_ids from a list of locators like ["tch1_35995","tch100_12"]
+        const ids_with_prefix = function (raw, prefix) {
+            return common
+                .parseJsonArray(raw)
+                .filter((id) => typeof id === "string" && id.indexOf(prefix) === 0)
+                .map((id) => parseInt(id.slice(prefix.length), 10))
+                .filter((id) => id > 0);
+        };
+        const object_ids = ids_with_prefix(row.patrimonio_mueble, "tch1_");
+        const picture_ids = ids_with_prefix(row.patrimonio_mueble, "tch100_");
+        const children_ids = common
+            .parseJsonArray(row.children_id)
+            .map((id) => parseInt(id, 10))
+            .filter((id) => id > 0);
+
+        const related = [`lugar_data LIKE '%"tchi1_${site_id}"%'`];
+        if (object_ids.length > 0) {
+            related.push(`(section_tipo = 'tch1' AND section_id IN (${object_ids.join(",")}))`);
+        }
+        if (picture_ids.length > 0) {
+            related.push(`(section_tipo = 'tch100' AND section_id IN (${picture_ids.join(",")}))`);
+        }
+        if (children_ids.length > 0) {
+            related.push(`(section_tipo = 'tchi1' AND section_id IN (${children_ids.join(",")}))`);
+        }
+
+        const request = page
+            .get_records({
+                table: "objects,pictures,immovables",
+                ar_fields: ["section_id", "section_tipo", "imagenes_identificativas"],
+                sql_filter: `imagenes_identificativas IS NOT NULL AND (${related.join(" OR ")})`,
+                limit: 1,
+                order: "section_tipo ASC", // tch1, tch100, tchi1
+                resolve_portals_custom: '{"imagenes_identificativas": "image"}',
+                parse: (result) => result,
+            })
+            .then((rows) => {
+                const images = Array.isArray(rows) && rows[0] ? rows[0].imagenes_identificativas : null;
+                return Array.isArray(images) && images[0] && images[0].image
+                    ? __WEB_MEDIA_ENGINE_URL__ + images[0].image
+                    : null;
+            })
+            .then((image_url) => image_url || self.load_descendants_relations_image(site_id))
+            .catch((error) => {
+                console.warn("load_related_image: not loaded for site", site_id, error);
+                return null;
+            });
+
+        self.related_image_cache[site_id] = request;
+
+        return request;
+    }, //end load_related_image
+
+    /**
+     * LOAD_DESCENDANTS_RELATIONS_IMAGE
+     * Image from the relations of the site's sub-sites
+     */
+    load_descendants_relations_image: function (site_id) {
+        const self = this;
+
+        return page
+            .get_records({
+                table: "immovables",
+                ar_fields: ["section_id", "relations"],
+                sql_filter: `relations IS NOT NULL AND parents LIKE '%"${site_id}"%'`,
+                parse: (result) => result,
+            })
+            .then((rows) => {
+                const merged = (Array.isArray(rows) ? rows : []).flatMap(function (row) {
+                    return common.parseJsonArray(row.relations);
+                });
+                return merged.length > 0
+                    ? self.resolve_relations_fallback_image(JSON.stringify(merged))
+                    : null;
+            });
+    }, //end load_descendants_relations_image
+
+    /**
      * LIST_ROW_BUILDER
      * Build DOM nodes to insert into list pop-up
      */
     list_row_builder: function (row, view_mode) {
+        // NOTE: this is called by list_factory as a bare function reference
+        // (fn_row_builder), not as a catalog.list_row_builder(...) method
+        // call, so `this` is not reliably bound to catalog here - reference
+        // sibling helpers through the global `catalog` identifier instead.
         const url =
             page_globals.__WEB_ROOT_WEB__ +
             "/" +
             row.tpl +
             "/" +
             row.section_id;
-        var image_url = "/assets/img/placeholder.png";
-        if (row.imagenes_identificativas.length > 0) {
-            image_url =
-                __WEB_MEDIA_ENGINE_URL__ +
-                row.imagenes_identificativas[0].image;
-        } else if (row.relations) {
-            const relations = JSON.parse(row.relations);
-            const randomImg = relations[Math.floor(Math.random() * relations.length)].image;
-            if (randomImg) {
-                image_url = __WEB_MEDIA_ENGINE_URL__ + randomImg;
+        var image_url = page_globals.__WEB_TEMPLATE_WEB__ + "/assets/img/placeholder.png";
+        let needs_related_image = false;
+        const images_with_file = common.images_with_file(row.imagenes_identificativas);
+        if (images_with_file.length > 0) {
+            image_url = __WEB_MEDIA_ENGINE_URL__ + images_with_file[0].image;
+        } else {
+            const fallback_image = catalog.resolve_relations_fallback_image(row.relations);
+            if (fallback_image) {
+                image_url = fallback_image;
+            } else {
+                needs_related_image = true;
             }
         }
-        return htmlTemplate(`
+        const place = page.place_label(row);
+        const node = htmlTemplate(`
         <li class="${row.tpl}">
             <a href="${url}" target="_blank">
                 <figure>
                     <img loading="lazy" src="${image_url}" alt="">
                     ${
-                        row.titulo
+                        row.titulo || place
                             ? `
-                    <figcaption>${row.titulo}</figcaption>
+                    <figcaption>${row.titulo || ""}${place ? `<span class="galeria__place">${common.attr(place)}</span>` : ""}</figcaption>
                     `
                             : ""
                     }
@@ -1243,6 +1304,18 @@ var catalog = {
             </a>
         </li>
         `)[0];
+
+        // placeholder is replaced when an image is found in the site's related records
+        if (needs_related_image) {
+            catalog.load_related_image(row).then(function (related_image_url) {
+                const img = related_image_url && node.querySelector("img");
+                if (img) {
+                    img.src = related_image_url;
+                }
+            });
+        }
+
+        return node;
     }, //end list_row_builder
 
     /**

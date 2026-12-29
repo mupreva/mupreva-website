@@ -34,7 +34,7 @@ var item = {
         // load and render
         self.load_data({}).then(function (response) {
             if (!response.result || response.result.length < 1) {
-                self.target.innerHTML = `<div class="not_found">Sorry, record not available (${self.section_id})</div>`;
+                self.target.innerHTML = `<div class="not_found">${tstring.record_not_available} (${self.section_id})</div>`;
                 console.warn("self.target:", self.target);
                 return;
             }
@@ -247,7 +247,7 @@ var item = {
             <button type="button" class="button button--copiar" data-copy-url="${url}">${
             tstring.share_copy_link
         }</button>
-            <p class="copy-message"></p>
+            <p class="copy-message" role="status"></p>
         </div>
         <div class="flow">
             <p>${tstring.share_other_desc}</p>
@@ -303,7 +303,7 @@ var item = {
             ${
                 row.type
                     ? `
-            <dt><dt>${tstring.item_tipology}</dt></dt>
+            <dt>${tstring.item_tipology}</dt>
             <dd>${row.type}</dd>
             `
                     : ""
@@ -328,7 +328,7 @@ var item = {
                 row.time_start && row.time_start != '00:00:00'
                     ? `
             <dt>${tstring.item_hour}</dt>
-            <dd>${row.time_start}</dd>
+            <dd>${row.time_start.slice(0, 5)}</dd>
             `
                     : ""
             }
@@ -345,6 +345,8 @@ var item = {
 
     template: function (row) {
         const url = this.absUrl(row);
+        // the page title names the record, not just the kind of page
+        common.set_record_title(row.title);
         return htmlTemplate(`
 <div class="fitxa-intro columns is-variable is-8">
     <div class="column flow--l">
@@ -389,13 +391,13 @@ var item = {
     renderImageButtons: function () {
         return `
             <button type="button" class="button button--icon image-action-zoom">
-                <img src="/assets/img/ico-lupa-ampliar.svg" title="${tstring.item_image_zoom}" width="30" height="30">
+                <img src="/assets/img/ico-lupa-ampliar.svg" alt="${tstring.item_image_zoom}" title="${tstring.item_image_zoom}" width="30" height="30">
             </button>
             <button type="button" class="button button--icon image-action-download">
-                <img src="/assets/img/ico-descarregar.svg" title="${tstring.item_image_download}" width="30" height="30">
+                <img src="/assets/img/ico-descarregar.svg" alt="${tstring.item_image_download}" title="${tstring.item_image_download}" width="30" height="30">
             </button>
             <button type="button" class="button button--icon is-hidden-mobile image-action-fullscreen">
-                <img src="/assets/img/ico-pantalla-completa.svg" title="${tstring.item_image_fullscreen}" width="30" height="30">
+                <img src="/assets/img/ico-pantalla-completa.svg" alt="${tstring.item_image_fullscreen}" title="${tstring.item_image_fullscreen}" width="30" height="30">
             </button>
         `;
     },
@@ -405,7 +407,8 @@ var item = {
     },
 
     renderImages: function (row) {
-        const images = row.identifying_image_data;
+        // only images with a file: Dédalo can return image records whose 'image' is null (no file uploaded)
+        const images = common.images_with_file(row.identifying_image_data);
         if (images.length === 1) {
             const image = images[0];
             const imageFileName = image.image.split("/").pop();
@@ -417,7 +420,7 @@ var item = {
                         __WEB_MEDIA_ENGINE_URL__ + image.image
                     }" data-original="${
                 __WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)
-            }" alt="${image.title}" data-caption="${image.photographer ? image.photographer : imageFileName}">
+            }" alt="${image.title || ""}" data-caption="${image.photographer ? (tstring.author + ": " + image.photographer) : imageFileName}">
                     <div class="btns is-flex is-justify-content-flex-end gap-5 mt-1">
                         ${this.renderImageButtons()}
                     </div>
@@ -439,7 +442,7 @@ var item = {
                                 <div class="swiper-slide">
                                     <img src="${
                                         __WEB_MEDIA_ENGINE_URL__ + image.image
-                                    }" data-original="${__WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)}" class="image-zoom" alt="${image.title ? image.title : ""}" data-caption="${image.photographer ? image.photographer : imageFileName}">
+                                    }" data-original="${__WEB_MEDIA_ENGINE_URL__ + imgOriginal(image.image)}" class="image-zoom" alt="${image.title ? image.title : ""}" data-caption="${image.photographer ? (tstring.author + ": " + image.photographer) : imageFileName}">
                                 </div>
                             `;
                             })
@@ -465,7 +468,7 @@ var item = {
                                 <div class="swiper-slide">
                                     <img src="${
                                         __WEB_MEDIA_ENGINE_URL__ + image.image
-                                    }" alt="${image.title ? image.title : ""}">
+                                    }" alt="">
                                 </div>
                             `;
                             })
@@ -651,7 +654,7 @@ var item = {
                 <div class="dialog-overlay" data-a11y-dialog-hide></div>
 
                 <div class="dialog-content" role="document">
-                    <button data-a11y-dialog-hide class="dialog-close" aria-label="Tanca aquesta finestra">
+                    <button data-a11y-dialog-hide class="dialog-close" aria-label="${tstring.close_window}">
                         ✕
                     </button>
 
@@ -688,20 +691,20 @@ var item = {
         `);
     },
 
-    templateActivitiesRelated: function (row) {
+    templateActivitiesList: function (row) {
         if (!row.children_data || row.children_data.length == 0) {
             return "";
         }
         var self = this;
         return htmlTemplate(`
             <h2 class="accordion-header">
-                <button type="button">${tstring.item_rel_activities}</button>
+                <button type="button">${tstring.item_activities_list}</button>
             </h2>
             <div class="accordion-content block-dedalo">
                 <ul class="galeria galeria--242x242 link-dn">
                 ${row.children_data
                     .map(function (object) {
-                        return self.template_catalog_elem(object);
+                        return self.template_catalog_elem(object, true);
                     })
                     .join("")}
                 </ul>
@@ -709,14 +712,111 @@ var item = {
         `);
     },
 
-    templateCredits: function (row) {
-        if (!row.people) {
-            return "";
+    templateRelatedActivities: function (target, row) {
+        const self = this;
+        if (!row.related_data) {
+            return;
         }
-        var people = JSON.parse(row.people).filter(function (person) {
-            return person && person.trim() !== "";
+        // related_data es un array serialitzat, ex: ["activity1_730","exhibition1_19"]
+        // s'agrupen els ids per taula, traient el tipus del principi (activity1_730 -> 730), i sense l'activitat actual
+        let related = [];
+        try {
+            related = JSON.parse(row.related_data) || [];
+        } catch (e) {
+            return;
+        }
+        const tables = {
+            activity: "activities",
+            exhibition: "exhibitions",
+        };
+        const ids_by_table = {};
+        related.forEach(function (item) {
+            if (typeof item !== "string") {
+                return;
+            }
+            const type = item.split("_")[0].replace(/\d+$/, "");
+            const table = tables[type];
+            const id = parseInt(item.split("_").pop());
+            if (!table || isNaN(id)) {
+                return;
+            }
+            if (table === "activities" && id == row.section_id) {
+                return;
+            }
+            ids_by_table[table] = ids_by_table[table] || [];
+            ids_by_table[table].push(id);
         });
-        if (people.length == 0) {
+        if (Object.keys(ids_by_table).length == 0) {
+            return;
+        }
+
+        // s'afegeix ara per mantenir la posició a l'acordió, i s'omple quan arriben les dades
+        const template = htmlTemplate(`
+            <h2 class="accordion-header">
+                <button type="button">${tstring.item_rel_activities_exhibitions}</button>
+            </h2>
+            <div class="accordion-content block-dedalo">
+                <ul class="galeria galeria--242x242 link-dn">
+                </ul>
+            </div>
+        `);
+        const nodes = Array.from(template).filter(function (node) {
+            return node.nodeType === Node.ELEMENT_NODE;
+        });
+        const ul = nodes[1].querySelector("ul");
+        appendTemplate(target, nodes);
+
+        // una crida per taula (primer activitats, després exposicions)
+        const requests = Object.values(tables)
+            .filter(function (table) {
+                return ids_by_table[table];
+            })
+            .map(function (table) {
+                return data_manager
+                    .request({
+                        body: {
+                            dedalo_get: "records",
+                            db_name: page_globals.WEB_DB,
+                            table: table,
+                            ar_fields: ["section_id", "title", "time_frame", "time_start", "type", "identifying_image_data"],
+                            lang: page_globals.WEB_CURRENT_LANG_CODE,
+                            section_id: ids_by_table[table].join(","),
+                            count: false,
+                            resolve_portals_custom: {
+                                identifying_image_data: "image",
+                            },
+                        },
+                    })
+                    .then(function (response) {
+                        return (response && response.result) || [];
+                    });
+            });
+
+        Promise.all(requests)
+            .then(function (results) {
+                const rows = [].concat.apply([], results);
+                if (rows.length == 0) {
+                    nodes.forEach(function (node) {
+                        node.remove();
+                    });
+                    return;
+                }
+                ul.innerHTML = rows
+                    .map(function (item) {
+                        return self.template_catalog_elem(item, true);
+                    })
+                    .join("");
+            });
+    },
+
+    templateCredits: function (row) {
+        var people = row.people
+            ? JSON.parse(row.people).filter(function (person) {
+                  return person && person.trim() !== "";
+              })
+            : [];
+        var entity = row.entity ? row.entity.trim() : "";
+        if (people.length == 0 && !entity) {
             return "";
         }
         var rols = row.people_role ? JSON.parse(row.people_role) : [];
@@ -732,11 +832,20 @@ var item = {
                             .map(function (object, index) {
                                 return `
                             <tr>
-                                ${rols.length > 0 ? `<th>${rols[index] || ''}</th>` : ''}
+                                ${rols.length > 0 ? `<th scope="row">${rols[index] || ''}</th>` : ''}
                                 <td>${object}</td>
                             </tr>`;
                             })
                             .join("")}
+                        ${
+                            entity
+                                ? `
+                            <tr>
+                                <th scope="row">${tstring.item_entity}</th>
+                                <td>${entity}</td>
+                            </tr>`
+                                : ""
+                        }
                         </tbody>
                     </table>
                 </div>
@@ -771,11 +880,12 @@ var item = {
         appendTemplate(target, template);
     },
 
-    template_catalog_elem: function (row) {
+    template_catalog_elem: function (row, new_tab = false) {
         let tpl = '';
+        let type_url = '/actividades/';
         switch(row.table) {
             case 'activities': tpl = 'act'; break;
-            case 'exhibitions': tpl = 'exp'; break;
+            case 'exhibitions': tpl = 'exp'; type_url = '/exposiciones/'; break;
             default: tpl = row.tpl;
         }
 
@@ -785,11 +895,7 @@ var item = {
             tpl +
             "/" +
             row.section_id;
-        var image_url = "/assets/img/placeholder.png";
-        if (row.identifying_image_data.length > 0) {
-            image_url =
-                __WEB_MEDIA_ENGINE_URL__ + row.identifying_image_data[0].image;
-        }
+        var image_url = common.first_image_url(row.identifying_image_data);
         var date = null;
         if (row.time_frame) {
             var date = formatDateRange(
@@ -803,7 +909,7 @@ var item = {
                 ${
                     row.type
                         ? `<p class="has-text-weight-medium is-size-6">
-                    <a href="/activitats/?type=${row.type}" class="link-dn is-relative">${row.type}</a>
+                    <a href="${type_url}?type=${row.type}" class="link-dn is-relative">${row.type}</a>
                 </p>`
                         : ""
                 }
@@ -818,12 +924,12 @@ var item = {
                 ${
                     row.time_start && row.time_start != '00:00:00'
                         ? `<p class="has-text-primary has-text-weight-semibold is-size-6">
-                    ${row.time_start}
+                    ${row.time_start.slice(0, 5)}
                 </p>`
                         : ""
                 }
                 <h3 class="is-size-6 has-text-weight-semibold">
-                    <a href="${url}">${row.title}</a>
+                    <a href="${url}"${new_tab ? ' target="_blank"' : ''}>${row.title}</a>
                 </h3>
             </div>
         </li>
@@ -847,7 +953,7 @@ var item = {
                 element_type : "a",
                 class_name : "section_id dedalo-link",
                 text_content : `${row.section_id} (activity1)`,
-                href : `https://pre-dedalo.mupreva.org/dedalo6-pre/core/page/?tipo=activity1&id=${row.section_id}`,
+                href : `${DEDALO_EDIT_URL}?tipo=activity1&id=${row.section_id}`,
                 parent : target
             })
 
@@ -874,7 +980,10 @@ var item = {
         appendTemplate(acordion, this.templateGaleria(row));
 
         //activitas relacionat
-        appendTemplate(acordion, this.templateActivitiesRelated(row));
+        appendTemplate(acordion, this.templateActivitiesList(row));
+
+        //activitats relacionades (related_data)
+        this.templateRelatedActivities(acordion, row);
 
         //contigut relacionat
         appendTemplate(acordion, this.templateRelated(row));

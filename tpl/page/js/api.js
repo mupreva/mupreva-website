@@ -92,7 +92,7 @@ var api = {
             }
         ];
 
-        return new Promise(function (resolve) {
+        return new Promise(function (resolve, reject) {
             data_manager.request({
                 body: {
                     dedalo_get: 'combi',
@@ -102,11 +102,20 @@ var api = {
                 }
             })
                 .then(function (response) {
-                    const data = (typeof parse === "function")
-                        ? parse(response.result)
-                        : response.result
+                    // data_manager.request never rejects - on a failed fetch
+                    // it resolves {result:false, msg, error} instead (see
+                    // data_manager.js). A successful combi response's result
+                    // is always an array of per-call results; anything else
+                    // means the request failed upstream (network/WAF/server),
+                    // and must not be handed to callers that index into it
+                    // (portada.js reads rows[0].result / rows[1].result).
+                    if (!Array.isArray(response.result)) {
+                        console.error("getSliderPortada: combi request failed:", response.msg || response)
+                        reject(response.error || new Error(response.msg || "getSliderPortada: invalid combi response"))
+                        return
+                    }
 
-                    resolve(data)
+                    resolve(response.result)
                 })
         })
     },
@@ -118,7 +127,7 @@ var api = {
             sql_filter: "imagenes_identificativas is not null and destacado = 'Sí'",
             limit: 16,
             order: 'RAND()',
-            ar_fields: 'section_tipo,section_id, imagenes_identificativas',
+            ar_fields: 'section_tipo,section_id, imagenes_identificativas, titulo',
             parse: page.parse_list_data,
             resolve_portals_custom: '{"imagenes_identificativas": "image"}'
         };
@@ -130,7 +139,7 @@ var api = {
             table: 'publications',
             //sql_filter: 'imagen_identificativa is not null',
             sql_filter: `pertenencia_data like 1 AND destacado = 1`,
-            limit: 6,
+            //limit: 6,
             order: 'fecha_publicacion desc',
             ar_fields: "section_tipo,section_id,autor,fecha_publicacion,pdf,titulo",
             parse: page.parse_list_data,
@@ -217,21 +226,30 @@ var api = {
     getActividadesActuales: function() {
         var options = {
             table: 'activities',
-            sql_filter: "time_frame is not null and NOW() BETWEEN STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', 1), '%Y-%m-%d %H:%i:%s') AND STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', -1), '%Y-%m-%d %H:%i:%s')",
+            // activitats actuals i futures (que no han acabat)
+            sql_filter: "time_frame is not null and STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', -1), '%Y-%m-%d %H:%i:%s') >= NOW()",
             //limit: 6,
-            order: 'time_frame desc',
+            order: 'time_frame asc',
             ar_fields: "section_id,identifying_image,time_frame,title,type,type_data",
             parse: page.parse_list_data,
             //resolve_portals_custom: '{"image": "image"}'
         };
-        return page.get_records(options);
+        // ordenar per data final, començant per les properes, i quan acaben al mateix dia ordenar per data d'inici
+        const getStartDate = row => (row.time_frame || '').split(',')[0].trim();
+        const getEndDate = row => (row.time_frame || '').split(',').pop().trim();
+        return page.get_records(options).then(rows =>
+            (rows || []).sort((a, b) =>
+                getEndDate(a).localeCompare(getEndDate(b)) ||
+                getStartDate(a).localeCompare(getStartDate(b))
+            )
+        );
     },
 
     getExposicionesActuales: function(type = null) {
         var options = {
             table: 'exhibitions',
-            sql_filter: "time_frame is not null and NOW() BETWEEN STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', 1), '%Y-%m-%d %H:%i:%s') AND STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', -1), '%Y-%m-%d %H:%i:%s')",
-            limit: 10,
+            // exposicions actuals i futures (que no han acabat)
+            sql_filter: "time_frame is not null and STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', -1), '%Y-%m-%d %H:%i:%s') >= NOW()",
             order: 'time_frame asc',
             ar_fields: "section_id,identifying_image,time_frame,title,type",
             parse: page.parse_list_data,
@@ -240,7 +258,17 @@ var api = {
         if (type != null) {
             options.sql_filter += ` AND type_data like '%\"${type}\"%'`
         }
-        return page.get_records(options);
+        // ordenar per data final, començant per les properes, i quan acaben al mateix dia ordenar per data d'inici
+        // el límit s'aplica després d'ordenar, perquè l'API no accepta expressions SQL a 'order'
+        const limit = 10;
+        const getStartDate = row => (row.time_frame || '').split(',')[0].trim();
+        const getEndDate = row => (row.time_frame || '').split(',').pop().trim();
+        return page.get_records(options).then(rows =>
+            (rows || []).sort((a, b) =>
+                getEndDate(a).localeCompare(getEndDate(b)) ||
+                getStartDate(a).localeCompare(getStartDate(b))
+            ).slice(0, limit)
+        );
     },
 
     getActivitiesByYear: function (year) {
@@ -253,6 +281,10 @@ var api = {
             sql_filter: `date_start_year = ${year} AND ${customFilter}`,
             parse: page.parse_list_data
         };
+        // in the current year only the finished ones, the others are already in the current activities block
+        if (year == new Date().getFullYear()) {
+            options.sql_filter += " AND time_frame is not null AND STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', -1), '%Y-%m-%d %H:%i:%s') < NOW()";
+        }
         return page.get_records(options);
     },
 
@@ -278,6 +310,10 @@ var api = {
         };
         if (type != null) {
             options.sql_filter += ` AND type_data like '%\"${type}\"%'`
+        }
+        // a l'any actual només les acabades, les altres ja surten al bloc d'exposicions actuals
+        if (year == new Date().getFullYear()) {
+            options.sql_filter += " AND time_frame is not null AND STR_TO_DATE(SUBSTRING_INDEX(time_frame, ',', -1), '%Y-%m-%d %H:%i:%s') < NOW()";
         }
         return page.get_records(options);
     },
@@ -345,7 +381,7 @@ var api = {
         var options = {
             //table: 'objects,pictures,immovables,documents_catalog',
             table: 'objects',
-            sql_filter: 'imagenes_identificativas is not null and destacado is not null',
+            sql_filter: "imagenes_identificativas is not null and destacado = 'Sí'",
             limit: 12,
             order: seed ? `RAND(${seed})` : null,
             ar_fields: 'section_tipo,section_id,imagenes_identificativas,titulo',
@@ -361,7 +397,7 @@ var api = {
         var options = {
             //table: 'objects,pictures,immovables,documents_catalog',
             table: 'objects',
-            sql_filter: 'imagenes_identificativas is not null and destacado is not null AND tipo_registro = "Conjunto"',
+            sql_filter: 'imagenes_identificativas is not null and destacado = \'Sí\' AND tipo_registro = "Conjunto"',
             limit: 12,
             order: seed ? `RAND(${seed})` : null,
             ar_fields: 'section_tipo,section_id,imagenes_identificativas,titulo',
@@ -548,16 +584,13 @@ var api = {
         return page.get_records(options);
     },
 
-    getChildren: function(ids, offset = 0) {
+    // ids: one page of children ids. Pagination is handled by the caller
+    getChildren: function(ids) {
         var options = {
             table: "objects",
             section_id: ids.join(','),
             ar_fields: 'titulo, imagenes_identificativas, section_id, section_tipo',
             resolve_portals_custom: '{"imagenes_identificativas": "image"}',
-            limit: 24,
-            count: true,
-            offset: offset,
-            get_count: true,
         }
         return page.get_records(options);
     },
@@ -600,7 +633,11 @@ var api = {
     },
 
     getGlobalSearchTypes: function(query) {
-        const queryAnd = query.split(' ').map(word => '+' + word).join(' ');
+        // same escaping as the search itself (common.fulltext_query)
+        const queryAnd = common.fulltext_query(query);
+        if (!queryAnd) {
+            return Promise.resolve([]);
+        }
 
         var options = {
             table: 'global_search',

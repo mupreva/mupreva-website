@@ -1,6 +1,7 @@
 .galeria {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(var(--colWidth), 1fr));
+    display: grid!important;
+    // a column never wider than the screen (1.4.10 reflow at 320px)
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--colWidth), 100%), 1fr));
     column-gap: var(--space-m);
     row-gap: var(--space-l);
     li {
@@ -110,4 +111,12 @@
             // max-height: 200px;
         }
     }
+}
+
+// Geographical reference under the name in a gallery caption (yacimientos.place_label)
+.galeria__place {
+    display: block;
+    margin-top: 0.15em;
+    font-weight: 400;
+    color: $grey-darker;
 }

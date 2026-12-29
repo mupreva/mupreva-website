@@ -140,69 +140,19 @@ class common
     public static function validate_area_name($area_name)
     {
         if (
-            strpos($area_name, ';') !== false ||
-            strpos($area_name, ',') !== false
+            !is_string($area_name) ||
+            strlen($area_name) > 255 ||
+            !mb_check_encoding($area_name, 'UTF-8') ||
+            // control chars and chars used to inject html, js, sql or shell code
+            preg_match('/[\x00-\x1F\x7F;,<>"`\\\\{}$]/', $area_name) ||
+            // path traversal
+            preg_match('/(^|\/)\.\.(\/|$)/', $area_name)
         ) {
             return false;
         } else {
             return true;
         }
     } //end validate_area_name
-
-
-
-    /**
-     * DATE_TO_OBJECT
-     * Get date info in current lang (day of week etc.)
-     * @param object $request_options
-     * @return object $date_obj
-     */
-    public static function date_to_object($request_options)
-    {
-
-        $options = new stdClass();
-        $options->date          = false;
-        $options->lang          = WEB_CURRENT_LANG_CODE;
-        $options->set_locale = true;
-        foreach ($request_options as $key => $value) {
-            if (property_exists($options, $key)) $options->$key = $value;
-        }
-
-        if ($options->date === false) {
-            return false;
-        }
-
-        if ($options->set_locale === true) {
-            switch ($options->lang) {
-                case 'lg-spa':
-                    setlocale(LC_ALL, 'es_ES.utf8');    // For Linux
-                    setlocale(LC_TIME, 'es_ES');
-                    break;
-                case 'lg-vlca':
-                    setlocale(LC_ALL, 'ca_ES.utf8');    // For Linux
-                    setlocale(LC_TIME, 'ca_ES');
-                    break;
-                default:
-                    # code...
-                    break;
-            }
-        }
-
-        # Parse date
-        $date_time = strtotime($options->date);
-
-        $date_obj = new stdClass();
-        $date_obj->day_name         = utf8_encode(strftime("%A", $date_time)); // Optional: utf8_encode()
-        $date_obj->day_name_abb     = utf8_encode(strftime("%a", $date_time));
-        $date_obj->day_of_week         = utf8_encode(strftime('%u', $date_time));
-        $date_obj->day_of_month        = utf8_encode(strftime("%e", $date_time));
-        $date_obj->month_name         = utf8_encode(strftime("%B", $date_time));
-        $date_obj->month_name_abb     = utf8_encode(strftime("%b", $date_time));
-        $date_obj->year             = utf8_encode(strftime("%Y", $date_time));
-        $date_obj->source             = $options->date;
-
-        return $date_obj;
-    } //end date_to_object
 
 
 
@@ -532,20 +482,23 @@ function encodeURIComponent($str)
 
 /**
  * ARRAY_FIND
- * Equivalent of javascript find
+ * Polyfill for PHP < 8.4. Since PHP 8.4 the native function is used
+ * Returns the first element for which the callback returns true, or null
  */
-function array_find($xs, $f)
-{
-
-    if (is_array($xs)) {
-        foreach ($xs as $x) {
-            if (call_user_func($f, $x) === true)
-                return $x;
+if (!function_exists('array_find')) {
+    function array_find(array $array, callable $callback)
+    {
+        foreach ($array as $key => $value) {
+            if ($callback($value, $key)) {
+                return $value;
+            }
         }
-    }
 
-    return null;
-}//end find
+        return null;
+    }
+}
+
+
 
 function parseAreaName($area_name) {
     $param = null;

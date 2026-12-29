@@ -8,21 +8,13 @@ define('BASE_LINKS', $base_links);
 
 // css
 page::$css_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/css/app.css';
-//page::$css_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/css/page.css';
 
 
 // js
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/app.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.min.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.dropotron.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.scrolly.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/jquery.scrollex.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/lib/lz-string/lz-string.min.js';
 
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/browser.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/breakpoints.min.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/util.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/assets/js/main.js';
 //app-min
 //page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/app-min.js';
 page::$js_ar_url[] = __WEB_ROOT_WEB__ . '/' . WEB_APP_DIR . '/common/js/common.js';
@@ -36,7 +28,6 @@ page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/page.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/render_page.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/data.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/data_export.js';
-page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/video_player.js';
 
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/api.js';
 page::$js_ar_url[] = __WEB_TEMPLATE_WEB__ . '/page/js/modules.js';
@@ -51,7 +42,8 @@ $menu_tree = $this->get_menu_tree_plain(WEB_MENU_PARENT, []);
 
 $this->web_root = $this->get_page(WEB_MENU_PARENT);
 
-$this->web_foot = $this->get_web_term(WEB_FOOT_PARENT);
+$this->web_header_logo = $this->get_web_term(WEB_HEADER_LOGO);
+$this->web_foot = $this->get_web_term(WEB_FOOT_LOGO);
 $this->web_foot_columns = $this->get_web_content(WEB_FOOT_COLUMNS);
 $this->web_foot_logos = $this->get_web_content(WEB_FOOT_LOGOS);
 
@@ -72,7 +64,7 @@ $li_drawer = function ($menu_element, $embed_html = '', $current = null) {
     $web_path = $menu_element->web_path === 'main_home' ? '' : $menu_element->web_path;
 
     $html  = '';
-    $html .= PHP_EOL . ' <li class="'.((!empty($embed_html))?'has-submenu':'').'" role="' . $menu_element->web_path . '">';
+    $html .= PHP_EOL . ' <li class="'.((!empty($embed_html))?'has-submenu':'').'" data-path="' . $menu_element->web_path . '">';
 
     $url = __WEB_ROOT_WEB__ . '/' . $web_path;
     $active = (isset($menu_element->active) && $menu_element->active !== 'no')
@@ -89,7 +81,7 @@ $li_drawer = function ($menu_element, $embed_html = '', $current = null) {
     if ($active === true) {
         $html .= '<a href="' . $url . '" '.$currentAria.' class="is-relative '.$currentClass.'">' . $menu_element->term . '</a>';
     } else {
-        $html .= '<a href="#" '.$currentAria.' class="is-relative '.$currentClass.'">' . $menu_element->term . '</a>';
+        $html .= '<span class="is-relative '.$currentClass.'">' . $menu_element->term . '</span>';
     }
 
     $html .= $embed_html;
@@ -123,7 +115,7 @@ $li_title_drawer = function ($menu_element, $embed_html = '', $current = null) {
     $web_path = $menu_element->web_path === 'main_home' ? '' : $menu_element->web_path;
 
     $html  = '';
-    $html .= PHP_EOL . ' <li role="' . $menu_element->web_path . '">';
+    $html .= PHP_EOL . ' <li data-path="' . $menu_element->web_path . '">';
 
     $url = __WEB_ROOT_WEB__ . '/' . $web_path;
     $active = (isset($menu_element->active) && $menu_element->active !== 'no')
@@ -140,7 +132,7 @@ $li_title_drawer = function ($menu_element, $embed_html = '', $current = null) {
     if ($active === true) {
         $html .= '<a href="' . $url . '" '.$currentAria.' class="'.$currentClass.'">' . $menu_element->term . '</a>';
     } else {
-        $html .= '<a href="#" '.$currentAria.' class="'.$currentClass.'">' . $menu_element->term . '</a>';
+        $html .= '<span class="'.$currentClass.'">' . $menu_element->term . '</span>';
     }
     $html .= '</li>';
 

@@ -57,16 +57,29 @@ class json_web_data
 
 
         #
+        # CACHE
+        # This API is read-only content (records/combi/thesaurus queries), so
+        # identical requests (same url + fields) can be safely served from a
+        # short-lived file cache instead of hitting the remote server again.
+        $cache_enabled = defined('API_CACHE_ENABLED') ? API_CACHE_ENABLED : false;
+        $cache_key      = null;
+        if ($cache_enabled === true) {
+            $cache_key  = sha1($url_base . '|' . $fields_string);
+            $cached     = self::get_cache($cache_key);
+            if ($cached !== false) {
+                $cached->debug = isset($cached->debug) && is_object($cached->debug) ? $cached->debug : new stdClass();
+                $cached->debug->total_time = round(microtime(1) - $start_time, 3);
+                $cached->debug->from_cache = true;
+                return (object)$cached;
+            }
+        }
+
+        #
         # REQUEST CONTENT TO SERVER
-        $request_helper = 'curl';    # curl | http_post | file_get_contents
+        $request_helper = 'curl';    # curl | file_get_contents
         switch ($request_helper) {
             case 'curl':
                 $dedalo_data_file     = self::file_get_contents_curl($url_base, $fields_pairs, $fields_string);
-                break;
-            case 'http_post':
-                $response            = self::http_post($url, $fields);
-                $headers            = $response['headers'];
-                $dedalo_data_file    = $response['content'];
                 break;
             case 'file_get_contents':
             default:
@@ -90,6 +103,9 @@ class json_web_data
                 $dedalo_data->debug = new stdClass();
                 $dedalo_data->debug->info = $info;
             }
+        } else if ($cache_enabled === true && $cache_key !== null) {
+            # Only cache well-formed, successful responses
+            self::set_cache($cache_key, $dedalo_data);
         }
 
         $dedalo_data->debug = isset($dedalo_data->debug) && is_object($dedalo_data->debug) ? $dedalo_data->debug : new stdClass();
@@ -98,6 +114,64 @@ class json_web_data
 
         return (object)$dedalo_data;
     } //end get_data
+
+
+
+    /**
+     * GET_CACHE
+     * Read a cached response if present and still within API_CACHE_TTL
+     * @return object|false
+     */
+    private static function get_cache($cache_key)
+    {
+
+        $cache_file = API_CACHE_DIR . '/' . $cache_key . '.json';
+
+        if (!file_exists($cache_file)) {
+            return false;
+        }
+
+        $ttl = defined('API_CACHE_TTL') ? API_CACHE_TTL : 300;
+        if ((time() - filemtime($cache_file)) > $ttl) {
+            return false;
+        }
+
+        $raw = file_get_contents($cache_file);
+        $data = json_decode($raw, false, 512, JSON_UNESCAPED_UNICODE);
+        if (!is_object($data)) {
+            return false;
+        }
+
+        return $data;
+    } //end get_cache
+
+
+
+    /**
+     * SET_CACHE
+     * Write a response to the file cache
+     * @return bool
+     */
+    private static function set_cache($cache_key, $dedalo_data)
+    {
+
+        if (!is_dir(API_CACHE_DIR)) {
+            @mkdir(API_CACHE_DIR, 0775, true);
+        }
+        if (!is_dir(API_CACHE_DIR) || !is_writable(API_CACHE_DIR)) {
+            return false;
+        }
+
+        $cache_file = API_CACHE_DIR . '/' . $cache_key . '.json';
+        $tmp_file     = $cache_file . '.' . getmypid() . '.tmp';
+
+        # Write to a temp file then rename (atomic) to avoid readers seeing a
+        # partially written cache file under concurrent requests
+        if (file_put_contents($tmp_file, json_encode($dedalo_data, JSON_UNESCAPED_UNICODE)) === false) {
+            return false;
+        }
+        return rename($tmp_file, $cache_file);
+    } //end set_cache
 
 
 
@@ -117,6 +191,11 @@ class json_web_data
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
         curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
 
+        # Timeouts. Without these a slow/unreachable remote API hangs the
+        # whole page request (default is no limit)
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, defined('API_CURL_CONNECT_TIMEOUT') ? API_CURL_CONNECT_TIMEOUT : 5);
+        curl_setopt($ch, CURLOPT_TIMEOUT, defined('API_CURL_TIMEOUT') ? API_CURL_TIMEOUT : 15);
+
         # Session managements
         $cookie_path = session_save_path() . '/web_api_cookie';
         curl_setopt($ch, CURLOPT_COOKIESESSION, true);
@@ -129,36 +208,8 @@ class json_web_data
         //execute post
         $result = curl_exec($ch);
 
-        //close connection
-        curl_close($ch);
-
         return $result;
     } //end file_get_contents_curl
-
-
-
-    /**
-     * HTTP_POST
-     *	Make an HTTP POST request and return the response content and headers
-     *	@param string $url    url of the requested script
-     *	@param array $data    hash array of request variables
-     *	@return returns a hash array with response content and headers in the following form:
-     *    array ('content'=>'my string JSON data'
-     *          ,'headers'=>array ('HTTP/1.1 200 OK', 'Connection: close', ...)
-     *          )
-     */
-    public static function http_post($url, $data)
-    {
-
-        $data_url = http_build_query($data);
-        $data_len = strlen($data_url);
-
-        return array(
-            'content' => file_get_contents($url, false, stream_context_create(array('http' => array(
-                'method' => 'POST', 'header' => "Connection: close\r\nContent-Length: $data_len\r\nContent-Type: application/x-www-form-urlencoded\r\n", 'content' => $data_url
-            )))), 'headers' => $http_response_header
-        );
-    } //end http_post
 
 
 

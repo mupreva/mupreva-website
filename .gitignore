@@ -13,6 +13,7 @@ test
 .htaccess~
 .htaccess~~
 .htaccess~~~
+.htpasswd
 *.graffle
 *.data
 .smbdelete*
@@ -51,6 +52,9 @@ config.codekit3
 /tpl/*/css_
 
 /html
+
+# json_web_data file cache (generated at runtime, not source)
+/web_app/cache/api/*.json
 
 # AI assistant local config (personal, machine-specific - do not commit)
 .claude/settings.local.json

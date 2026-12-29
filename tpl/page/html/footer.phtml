@@ -1,12 +1,28 @@
 <?php
-$images = null;
-if ($this->web_foot->identify_image != null) {
-    $images = json_decode($this->web_foot->identify_image, true);
+/**
+ * Accessible name for a footer link without a CMS title (social network icons)
+ */
+if (!function_exists('footer_link_name')) {
+    function footer_link_name($url) {
+        $host = preg_replace('/^www\./', '', (string)parse_url($url, PHP_URL_HOST));
+        $networks = [
+            'twitter.com'   => 'X',
+            'x.com'         => 'X',
+            'instagram.com' => 'Instagram',
+            'youtube.com'   => 'YouTube',
+            'facebook.com'  => 'Facebook',
+            'linkedin.com'  => 'LinkedIn',
+            'tiktok.com'    => 'TikTok',
+            'flickr.com'    => 'Flickr'
+        ];
+        return $networks[$host] ?? $host;
+    }
 }
+$images = json_decode(isset($this->web_foot->identify_image) ? $this->web_foot->identify_image : '', true);
 if (is_array($images) && count($images) > 0) {
-    $image = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.svg', $images[0]));
+    $image = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.png', $images[0]));
     if(count($images) > 1) {
-        $image2 = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.svg', $images[1]));
+        $image2 = __WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.png', $images[1]));
     }
 } else {
     $image = __WEB_ROOT_WEB__.'/assets/img/logo-mupreva.png';
@@ -16,14 +32,14 @@ if (is_array($images) && count($images) > 0) {
         <div class="wrapper">
             <div class="columns is-multiline is-size-6 is-justify-content-space-between mb-6">
                 <div class="column is-full-tablet is-one-fifth-widescreen is-2-fullhd has-text-centered-tablet has-text-left-widescreen flow--l">
-                    <img src="<?php echo $image ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="110" class="is-block">
+                    <img src="<?php echo $image ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="61" class="is-block">
                     <?php if (isset($image2)): ?>
-                        <img src="<?php echo $image2 ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="110" class="is-block">
+                        <img src="<?php echo $image2 ?>" alt="<?php echo $this->web_root->title ?>" width="321" height="61" class="is-block">
                     <?php endif ?>
                 </div>
 
-                <?php foreach ($this->web_foot_columns as $column) :
-                    if ($column->parent != WEB_FOOT_COLUMNS) {
+                <?php foreach ((array)$this->web_foot_columns as $column) :
+                    if ($column->parent != WEB_FOOT_COLUMNS || $column->term_id === WEB_FOOT_LOGO) {
                         continue;
                     }
                 ?>
@@ -31,13 +47,13 @@ if (is_array($images) && count($images) > 0) {
                 <div class="column is-one-third-tablet is-one-fifth-widescreen is-2-fullhd">
                     <?php if (!empty($column->identify_image)) : ?>
                     <!-- <div class="is-flex gap-2 mb-4">
-                        <?php foreach (json_decode($column->identify_image) as $image) : ?>
+                        <?php foreach ((array)json_decode($column->identify_image) as $image) : ?>
                         <img src="<?php echo __WEB_MEDIA_ENGINE_URL__.'/'.str_replace('.jpg', '.svg', str_replace('1.5MB', 'original', $image)) ?>" alt="">
                         <?php endforeach ?>
                     </div> -->
                     <?php endif ?>
                     <?php if (!empty($column->title)) : ?>
-                    <p class="is-size-5 mb-4"><strong><?php echo $column->title ?></strong></p>
+                    <h2 class="is-size-5 mb-4 has-text-weight-bold has-text-white"><?php echo $column->title ?></h2>
                     <?php endif ?>
                     <?php if (!empty($column->abstract)) : ?>
                     <div class="flow--m">
@@ -48,7 +64,7 @@ if (is_array($images) && count($images) > 0) {
                     <?php endif ?>
                     <?php
                     $links = [];
-                    foreach ($this->web_foot_columns as $subcolumn) :
+                    foreach ((array)$this->web_foot_columns as $subcolumn) :
                         if ($subcolumn->parent != $column->term_id) {
                             continue;
                         }
@@ -56,8 +72,13 @@ if (is_array($images) && count($images) > 0) {
                         if (!empty($subcolumn->identify_image)) {
                             $images = json_decode($subcolumn->identify_image, true);
                             if (is_array($images) && count($images) > 0) {
-                                $img = '<img src="'.__WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.svg', $images[0])).'" alt="'.$subcolumn->title.'">';
+                                // the link text names the link, so the icon is decorative unless there is no text
+                                $img_alt = empty($subcolumn->title) ? footer_link_name($subcolumn->web_path) : '';
+                                $img = '<img src="'.__WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', str_replace('.jpg', '.svg', $images[0])).'" alt="'.htmlspecialchars($img_alt).'">';
                             }
+                        }
+                        if ($img === '' && empty($subcolumn->title)) {
+                            continue;
                         }
                         $links[] = '<a href="'.$subcolumn->web_path.'">'.$img.$subcolumn->title.'</a>';
                     endforeach ?>
@@ -77,15 +98,21 @@ if (is_array($images) && count($images) > 0) {
             <div class="is-flex is-flex-wrap-wrap gap-4 is-align-items-flex-end is-justify-content-center">
                 <?php
                 $links = [];
-                foreach ($this->web_foot_logos as $logo) :
+                foreach ((array)$this->web_foot_logos as $logo) :
                     $img = '';
                     if (!empty($logo->identify_image)) {
                         $images = json_decode($logo->identify_image, true);
                         if (is_array($images) && count($images) > 0) {
-                            $img = '<img src="'.__WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', $images[0]).'" alt="'.$subcolumn->title.'" class="mr-2">';
+                            // the link text names the link, so the logo is decorative unless there is no text
+                            $img_alt = empty($logo->title) ? footer_link_name($logo->web_path) : '';
+                            $img = '<img src="'.__WEB_MEDIA_ENGINE_URL__.str_replace('1.5MB', 'original', $images[0]).'" alt="'.htmlspecialchars($img_alt).'" class="mr-2">';
                         }
                     }
-                    $links[] = '<a href="'.__WEB_ROOT_WEB__.'/'.$logo->web_path.'">'.$img.$logo->title.'</a>';
+                    if ($img === '' && empty($logo->title)) {
+                        continue;
+                    }
+                    $logo_href = preg_match('/^https?:\/\//', $logo->web_path) ? $logo->web_path : __WEB_ROOT_WEB__.'/'.$logo->web_path;
+                    $links[] = '<a href="'.$logo_href.'">'.$img.$logo->title.'</a>';
                 endforeach ?>
                 <?php
                 if (count($links) > 0) : ?>
@@ -95,13 +122,18 @@ if (is_array($images) && count($images) > 0) {
                 <?php endif ?>
 
 
-                <ul class="is-flex is-flex-wrap-wrap gap-6 is-justify-content-center mx-auto is-size-7 has-text-weight-medium">
-                <?php foreach ($this->menu_footer as $entry) : ?>
+                <nav class="mx-auto" aria-label="<?php echo tstring('footer_nav') ?>">
+                <ul class="is-flex is-flex-wrap-wrap gap-6 is-justify-content-center is-size-7 has-text-weight-medium">
+                <?php foreach ((array)$this->menu_footer as $entry) :
+                    if (empty($entry->title)) {
+                        continue;
+                    } ?>
                     <li>
                         <a href="<?php echo __WEB_ROOT_WEB__ . '/'.$entry->web_path ?>"><?php echo $entry->title ?></a>
                     </li>
                     <?php endforeach ?>
                 </ul>
+                </nav>
             </div>
             <a href="#top" aria-label="<?php echo tstring('footer_to_top') ?>" class="scrolltop is-flex is-justify-content-center is-align-items-center ml-auto">
                 <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28.299"><g><g fill="none" stroke="#8b5b48"><rect width="28" height="28.299" stroke="none" rx="14"/><rect width="27" height="27.299" x=".5" y=".5" rx="13.5"/></g><g><path fill="#8b5b48" d="m6 14.149 1.436 1.436 5.695-5.687v12.4h2.037v-12.4l5.694 5.684 1.438-1.433-8.151-8.151Z"/></g></g></svg>

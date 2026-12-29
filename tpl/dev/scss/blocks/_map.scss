@@ -15,3 +15,100 @@
 .leaflet-container {
     z-index: 1;
 }
+
+// "OSM B&W" base layer: standard OSM tiles shown in greyscale (see page.maps_config.source_maps)
+.map-tiles-grey {
+    filter: grayscale(100%);
+}
+
+// Hover tooltip (quick preview of what's at a marker's location, shown
+// before the user commits to clicking it)
+.leaflet-tooltip {
+    // Leaflet's own default forces white-space:nowrap and has no width
+    // constraint, assuming short single-line labels - our content is full
+    // record titles, so without this override the box stretches to fit an
+    // entire unbroken sentence instead of wrapping and overflowing the map.
+    white-space: normal;
+    width: 190px;
+    padding: 0.6rem 0.7rem;
+    // No border: Leaflet's directional arrow is a separate pseudo-element
+    // that stays white regardless of this box's border-color, so a visible
+    // border here would create a mismatched seam at the arrow. A soft
+    // shadow alone reads cleaner anyway.
+    border: none;
+    border-radius: 10px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.16);
+}
+
+.map_tooltip {
+    font-size: var(--step--2);
+    overflow-wrap: break-word;
+
+    &__list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.4rem;
+
+        li {
+            position: relative;
+            font-weight: 600;
+            line-height: 1.3;
+            padding-left: 0.8rem;
+            color: $text;
+
+            &::before {
+                content: "";
+                position: absolute;
+                left: 0;
+                top: 0.4em;
+                width: 5px;
+                height: 5px;
+                border-radius: 50%;
+                background-color: $primary;
+            }
+        }
+    }
+
+    &__more {
+        display: inline-block;
+        margin-top: 0.45rem;
+        padding: 0.15rem 0.55rem;
+        border-radius: $radius-rounded;
+        background-color: rgba($primary, 0.1);
+        font-size: var(--step--3);
+        font-weight: 700;
+        color: $primary;
+    }
+}
+
+// Catalogue map: the marker hover shows only the name of the place (catalog.build_place_tooltip).
+// A compact, sharp label, scoped to its own class so the other maps keep the tooltip above
+.leaflet-tooltip.map_place_tooltip {
+    width: max-content;
+    max-width: 260px;
+    white-space: normal;
+    padding: 0.3rem 0.6rem;
+    // transparent: invisible normally, drawn by the system in forced colours mode
+    border: 1px solid transparent;
+    border-radius: 2px;
+    background-color: $grey-darker;
+    color: $white;
+    font-size: var(--step--2);
+    font-weight: 600;
+    line-height: 1.3;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+
+    // arrow, same colour as the label
+    &.leaflet-tooltip-top::before {
+        border-top-color: $grey-darker;
+    }
+
+    // '+N' other places on the same point, secondary to the name
+    .map_place_tooltip__more {
+        font-weight: 400;
+        opacity: 0.7;
+    }
+}

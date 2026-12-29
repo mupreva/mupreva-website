@@ -169,7 +169,7 @@ var biblio = {
 <form action="#" class="search-form">
     <div class="is-flex is-flex-wrap-wrap gap-6">
         <div class="field is-flex is-flex-wrap-wrap is-align-items-center mb-0 gap-2">
-            <label class="label mb-0" for="categories">${tstring.activitis_filter_category}:</label>
+            <label class="label mb-0" for="type">${tstring.activitis_filter_category}:</label>
             <div class="control">
                 <div class="select select--simple is-flex is-align-items-center">
                     <select id="type" name="type">
@@ -599,11 +599,7 @@ var biblio = {
     list_row_builder: function (row) {
         const url =
             page_globals.__WEB_ROOT_WEB__ + "/act/" + row.section_id;
-        var image_url = "/assets/img/placeholder.png";
-        if (row.identifying_image_data.length > 0) {
-            image_url =
-                __WEB_MEDIA_ENGINE_URL__ + row.identifying_image_data[0].image;
-        }
+        var image_url = common.first_image_url(row.identifying_image_data);
         return htmlTemplate(`
         <li class="">
             <div class="card is-flex is-flex-direction-column full-link">
@@ -628,7 +624,7 @@ var biblio = {
                 ${
                     row.type
                         ? `<p class="has-text-weight-medium is-size-6 mb-1">
-                    <a href="/activitats/?type=${row.type}" class="link-dn is-relative">${row.type}</a>
+                    <a href="/actividades/?type=${row.type}" class="link-dn is-relative">${row.type}</a>
                 </p>`
                         : ""
                 }

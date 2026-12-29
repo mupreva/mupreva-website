@@ -23,51 +23,68 @@ page.parse_map_data = function (rows) {
         // clone row object to preserve it as immutable
         const row = Object.assign({}, rows[i]);
 
-        let geolocation_data_geojson
-        if (row.geolocalizacion !== null) {
-            geolocation_data_geojson = (typeof row.geolocalizacion === 'string' || row.geolocalizacion instanceof String)
-            ? JSON.parse(row.geolocalizacion)
-            : row.geolocalizacion
-        }
-        if (typeof row.geolocalizacion_produccion !== 'undefined' && row.geolocalizacion_produccion !== null) {
-            geolocation_data_geojson = (typeof row.geolocalizacion_produccion === 'string' || row.geolocalizacion_produccion instanceof String)
-            ? JSON.parse(row.geolocalizacion_produccion)
-            : row.geolocalizacion_produccion
-        }
-        if (geolocation_data_geojson && geolocation_data_geojson.length > 0) {
+        const tpl = page.section_tipo_to_template(row.section_tipo)
 
-            const tpl = page.section_tipo_to_template(row.section_tipo)
+        // lightweight marker data only. Images/description are fetched on
+        // demand when a marker is clicked - see catalog.load_marker_details
+        const item_data = {
+            section_id: row.section_id,
+            tpl: tpl,
+            title: row.titulo
+        }
 
-            // lightweight marker data only. Images/description are fetched on
-            // demand when a marker is clicked - see catalog.load_marker_details
-            const item_data = {
-                section_id: row.section_id,
-                tpl: tpl,
-                title: row.titulo
+        // a record can carry a recovery point (geolocalizacion) and a
+        // production point (geolocalizacion_produccion) at the same time -
+        // each is independent and both must become their own marker, so
+        // they are handled as separate entries instead of one overwriting
+        // the other
+        // place: name of each point's place, null when the caller doesn't request the place fields.
+        // 'lugar' is a hierarchy, most specific first ('La Bastida de les Alcusses, Moixent, València, ...')
+        // and 'lugar_produccion_literal' can hold several places ('Bilbao | Llanes')
+        const location_fields = [
+            {
+                field: 'geolocalizacion',
+                marker_name: 'hallazgo',
+                place: row.lugar ? row.lugar.split(',')[0].trim() : null
+            },
+            {
+                field: 'geolocalizacion_produccion',
+                marker_name: 'produccion',
+                place: common.clean_gaps(row.lugar_produccion_literal) || null
+            }
+        ]
+
+        for (let f = 0; f < location_fields.length; f++) {
+            const field = location_fields[f].field
+            const raw = row[field]
+
+            // typeof guard first: the field may be entirely absent on the
+            // row (undefined), not just explicitly null - without this,
+            // JSON.parse(undefined) throws and aborts parsing for every
+            // remaining row in this batch, not just this one
+            if (typeof raw === 'undefined' || raw === null) {
+                continue;
             }
 
-            const marker_icon = (function (section_tipo) {
-                let name
-                // switch (section_tipo) {
-                //     case 'tch1': name = 'objects'; break;
-                //     case 'tch100': name = 'pictures'; break;
-                //     case 'tchi1': name = 'immovable'; break;
-                //     case 'tch300': name = 'document'; break;
-                // }
-                if (row.geolocalizacion !== null) name = 'hallazgo'
-                if (row.geolocalizacion_produccion !== null) name = 'produccion'
-                return page.maps_config.markers[name]
-            })(row.section_tipo);
-
-            const item = {
-                lat: null,
-                lon: null,
-                geojson: geolocation_data_geojson,
-                marker_icon: marker_icon,
-                data: item_data
+            let geolocation_data_geojson
+            try {
+                geolocation_data_geojson = (typeof raw === 'string' || raw instanceof String)
+                    ? JSON.parse(raw)
+                    : raw
+            } catch (e) {
+                console.warn("! parse_map_data: invalid geojson in", field, "for row", row.section_id, e);
+                continue;
             }
 
-            data.push(item)
+            if (geolocation_data_geojson && geolocation_data_geojson.length > 0) {
+                data.push({
+                    lat: null,
+                    lon: null,
+                    geojson: geolocation_data_geojson,
+                    marker_icon: page.maps_config.markers[location_fields[f].marker_name],
+                    data: Object.assign({}, item_data, { place: location_fields[f].place })
+                })
+            }
         }
     }
 
@@ -586,13 +603,10 @@ page.parse_timeline_data_catalog = function (rows) {
         const row = Object.assign({}, rows[i]);
 
         if (row.periodo_data) {
-            var periodos = JSON.parse(row.periodo_data);
+            var periodos = common.parseJsonArray(row.periodo_data);
             for (var group_date of periodos) {
                 if (group_date) {
-                    var image_url = '/assets/img/placeholder.png';
-                    if (row.imagenes_identificativas.length > 0) {
-                        image_url = __WEB_MEDIA_ENGINE_URL__+row.imagenes_identificativas[0].image;
-                    }
+                    var image_url = common.first_image_url(row.imagenes_identificativas);
 
                     const item_data = {
                         section_id: row.section_id,
@@ -648,10 +662,7 @@ page.parse_timeline_data_activity = function (rows) {
             var group_date = row.date_start_year;
 
             if (group_date) {
-                var image_url = '/assets/img/placeholder.png';
-                if (row.identifying_image_data.length > 0) {
-                    image_url = __WEB_MEDIA_ENGINE_URL__+row.identifying_image_data[0].image;
-                }
+                var image_url = common.first_image_url(row.identifying_image_data);
 
                 const item_data = {
                     section_id: row.section_id,

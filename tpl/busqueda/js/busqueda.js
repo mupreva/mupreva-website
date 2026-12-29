@@ -270,7 +270,17 @@ var search = {
                                     let img = null;
 
                                     if (row.ref_table === 'publications') {
-                                        img = imgRes[0].pdf.replace('.pdf', '.jpg').replace('web', 'thumb') || null
+                                        // 'thumb' renders are too low quality for the search
+                                        // results grid - try the '1.5MB' render first, and if
+                                        // that file doesn't exist on the media server, the img
+                                        // fallback chain in list_row_builder steps down through
+                                        // 'modified' then 'original'.
+                                        const basePath = imgRes[0].pdf.replace('.pdf', '.jpg')
+                                        img = basePath.replace('web', '1.5MB') || null
+                                        row.identifying_image_fallbacks = [
+                                            basePath.replace('web', 'modified'),
+                                            basePath.replace('web', 'original'),
+                                        ]
                                     } else if (['exhibitions', 'activities'].includes(row.ref_table)) {
                                         const imgArr = JSON.parse(imgRes[0].identifying_image)
                                         img = Array.isArray(imgArr) ? imgArr[0] : null
@@ -296,11 +306,11 @@ var search = {
                                     ar_rows: rowsWithImages
                                 })
                                     .then(function (list_node) {
-                                        const searchTitle = document.createElement('h2');
-                                        searchTitle.textContent = self.keywords
-                                            ? `"${self.keywords}"`
-                                            : '';
-                                        rows_list_container.appendChild(searchTitle);
+                                        if (self.keywords) {
+                                            const searchTitle = document.createElement('h2');
+                                            searchTitle.textContent = `"${self.keywords}"`;
+                                            rows_list_container.appendChild(searchTitle);
+                                        }
 
                                         const typesContainerId = 'search_types_container'
                                         let typesContainer = document.getElementById(typesContainerId)
@@ -316,8 +326,10 @@ var search = {
                                         const types = self.search_types || []
                                         types.forEach(function (tipo) {
                                             const btn = document.createElement('button')
+                                            btn.type = 'button'
                                             btn.textContent = tstring[tipo] || tipo
                                             btn.dataset.tipo = tipo
+                                            btn.setAttribute('aria-pressed', self.ref_section_tipo_selected === tipo ? 'true' : 'false')
                                             if (self.ref_section_tipo_selected === tipo) btn.className = 'selected'
                                             btn.addEventListener('click', function () {
                                                 if (self.ref_section_tipo_selected === tipo) return
@@ -331,6 +343,7 @@ var search = {
                                         const resultsCountNode = document.createElement('p');
                                         resultsCountNode.className = 'has-text-right';
                                         resultsCountNode.textContent = `${total} ${(tstring.entries_found).toLowerCase()}`;
+                                        common.announce(resultsCountNode.textContent);
                                         rows_list_container.appendChild(resultsCountNode);
 
                                         if (common.is_node(list_node)) {
@@ -351,8 +364,13 @@ var search = {
             if(self.last_keywords !== self.keywords) {
                 api.getGlobalSearchTypes(self.keywords)
                     .then((res) => {
-                        const types = res.map(item => item.ref_section_tipo);
-                        self.search_types = types || [];
+                        const found = res.map(item => item.ref_section_tipo);
+                        const order = ['tch1', 'tch100', 'tch300', 'tchi1', 'rsc205', 'activity1', 'exhibition1'];
+                        const types = [
+                            ...order.filter(t => found.includes(t)),
+                            ...found.filter(t => !order.includes(t))
+                        ];
+                        self.search_types = types;
                         self.ref_section_tipo_selected = types[0] || null;
                     })
                     .catch((err) => {
@@ -388,15 +406,18 @@ var search = {
         const table = 'global_search'
         const ar_fields = "*"
         const order = 'section_id asc'
-        const limit = 10
+        // same page size as the paginator, or pages skip results
+        const limit = self.pagination.limit
         const offset = self.pagination.offset;
         const count = true
         const process_result = null
-        const section_tipo_filter = self.ref_section_tipo_selected ? ` AND ref_section_tipo='${self.ref_section_tipo_selected}'` : '';
-        const keywords_escaped = self.keywords.trim().split(/\s+/).map(word => `+${word}`).join(' ');
-        const sql_filter = self.keywords
-            ? `MATCH (search_data) AGAINST ('${keywords_escaped}' IN BOOLEAN MODE)${section_tipo_filter}`
-            : null;
+        const section_tipo_filter = self.ref_section_tipo_selected ? ` AND ref_section_tipo='${common.sql_string(self.ref_section_tipo_selected)}'` : '';
+        // the user's text never goes into the SQL as it is (quotes, full-text operators)
+        const keywords_escaped = common.fulltext_query(self.keywords);
+        if (!keywords_escaped) {
+            return Promise.resolve({ result: [], total: 0})
+        }
+        const sql_filter = `MATCH (search_data) AGAINST ('${keywords_escaped}' IN BOOLEAN MODE)${section_tipo_filter}`;
 
         // request
         const js_promise = data_manager.request({
@@ -451,7 +472,7 @@ var search = {
                 data: list_data,
                 fn_row_builder: self.list_row_builder,
                 pagination: pagination,
-                container_class: 'pub-text-results flow--l',
+                container_class: 'global-search-grid',
                 caller: self
             })
             self.list.render_list()
@@ -499,73 +520,61 @@ var search = {
         const identifyingImageUrl = row.identifying_image ? __WEB_MEDIA_ENGINE_URL__ + row.identifying_image : null;
         const searchImage = row.image ? JSON.parse(row.image)[0] : null;
         const searchImageUrl = searchImage ? __WEB_MEDIA_ENGINE_URL__ + searchImage : null;
+        // Every card gets an image slot, even with no real photo, so the
+        // grid stays visually aligned instead of some cards being
+        // image+text and others text-only at a different height.
+        const finalImage = searchImageUrl || identifyingImageUrl || '/assets/img/placeholder.png';
 
         const title = row.title || null;
         const place = row.place ? `[${row.place}]` : null;
         const startDate = row.start_date || null;
         const endDate = row.end_date || null;
-        const header = [title, place, startDate, endDate].filter(Boolean).join(', ');
-        const finalImage = searchImageUrl || identifyingImageUrl || null;
+        const subheader = [place, startDate, endDate].filter(Boolean).join(', ');
 
-        const shortDescription = row.search_data.substring(0, 160) + (row.search_data.length > 160 ? '...' : '');
+        const typeLabel = tstring[row.ref_section_tipo] || tstring[row.tpl] || row.tpl;
+
+        const shortDescription = row.search_data
+            ? row.search_data.substring(0, 140) + (row.search_data.length > 140 ? '...' : '')
+            : '';
 
         const content = parser.parseFromString(`
-            <li class="pb-6 global-search-result">
-                <div class="columns is-mobile">
-                    <div class="column flow--2xs">
-                        <div class="flow--2xs">
-                            ${header ?
-                                `<h3 class="is-size-3 has-text-weight-normal">
-                                    ${header}
-                                </h3>`
-                            : ''}
-                            ${row.search_data ?
-                                `
-                                <p class="short-desc">${shortDescription} <button type="button" class="toggle-more">${(row.search_data.length>200) ? (tstring.mas).toLowerCase() : ''}</button></p>
-                                <p class="full-desc" style="display:none">${row.search_data} <button type="button" class="toggle-less">${(tstring.menos).toLowerCase()}</button></p>
-                                `
-                            : ''}
-                            <p class="is-size-5 has-text-weight-medium">
-                            <a href="${url}" target="_blank">
-                                ${row.tpl}/${row.ref_section_id}
-                            </a>
-                            </p>
-                        </div>
+            <li class="global-search-card">
+                <a href="${url}" target="_blank" class="global-search-card__link">
+                    <div class="global-search-card__image">
+                        <img src="${finalImage}" alt="" loading="lazy">
+                        ${typeLabel ? `<span class="global-search-card__badge">${typeLabel}</span>` : ''}
                     </div>
-                    ${finalImage
-                        ? `<div class="column is-2-desktop is-3-touch thumbnail">
-                            <img src="${finalImage}" alt="" />
-                        </div>`
-                        : '<div class="column is-2 is-hidden-mobile"></div>'
-                    }
-                </div>
+                    <div class="global-search-card__body">
+                        ${title ? `<h3 class="global-search-card__title">${title}</h3>` : ''}
+                        ${subheader ? `<p class="global-search-card__meta">${subheader}</p>` : ''}
+                        ${shortDescription ? `<p class="global-search-card__desc">${shortDescription}</p>` : ''}
+                    </div>
+                </a>
             </li>
         `, "text/html");
 
-        const node = content.body.firstChild;
-        const shortEl = node.querySelector('.short-desc');
-        const fullEl = node.querySelector('.full-desc');
-        const btnMore = node.querySelector('.toggle-more');
-        const btnLess = node.querySelector('.toggle-less');
-
-        if (btnMore) {
-            btnMore.addEventListener('click', function () {
-                if (shortEl && fullEl) {
-                    shortEl.style.display = 'none';
-                    fullEl.style.display = 'block';
-                }
-            });
-        }
-        if (btnLess) {
-            btnLess.addEventListener('click', function () {
-                if (shortEl && fullEl) {
-                    shortEl.style.display = 'block';
-                    fullEl.style.display = 'none';
-                }
-            });
+        // publication thumbnails: if the shown image is the one built from
+        // the pdf render (not the search table's own 'image' field, which
+        // always wins when present), step down through the remaining
+        // quality tiers on load failure instead of showing a broken image
+        if (finalImage === identifyingImageUrl && Array.isArray(row.identifying_image_fallbacks)) {
+            const imgEl = content.querySelector('img');
+            if (imgEl) {
+                const fallbackQueue = row.identifying_image_fallbacks
+                    .map(function (path) { return __WEB_MEDIA_ENGINE_URL__ + path; })
+                    .concat('/assets/img/placeholder.png');
+                imgEl.addEventListener('error', function onImageError() {
+                    const next = fallbackQueue.shift();
+                    if (next) {
+                        imgEl.src = next;
+                    } else {
+                        imgEl.removeEventListener('error', onImageError);
+                    }
+                });
+            }
         }
 
-        return node;
+        return content.body.firstChild;
 
     },
 
