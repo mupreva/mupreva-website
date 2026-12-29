@@ -37,7 +37,6 @@ config.codekit3
 # *.css.map
 
 *.sublime-workspace
-.DS_Store
 /tpl/img/1.5MB
 /tpl/img/thumb
 /.phpintel/
@@ -56,3 +55,37 @@ config.codekit3
 
 # json_web_data file cache (generated at runtime, not source)
 /web_app/cache/api/*.json
+
+# AI assistant local config (personal, machine-specific - do not commit)
+.claude/settings.local.json
+.cursor/
+.windsurf/
+.aider*
+
+# editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# env / secrets
+.env
+.env.local
+.env.*.local
+
+# logs
+*.log
+npm-debug.log*
+
+# dependencies
+node_modules/
+vendor/
+
+# local docker overrides
+docker-compose.override.yml

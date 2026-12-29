@@ -271,7 +271,7 @@ function map_factory() {
             const create_marker = function (element, latlng, marker_icon, popup, tooltip_content) {
                 const marker = L.marker(latlng, { icon: marker_icon, alt: marker_name(element) })
                 if (popup) {
-                    marker.bindPopup(popup)
+                    marker.bindPopup(popup, self.popupOptions)
                 }
                 if (tooltip_content) {
                     marker.bindTooltip(tooltip_content, tooltip_options)
@@ -298,11 +298,11 @@ function map_factory() {
 
                 const tooltip_content = self.tooltip_builder ? self.tooltip_builder(element) : null
 
-                // popup (click). None when the caller disabled it (popup_builder: false)
+                // popup (click). None when the caller disabled it (popup_builder: false).
+                // Lazy: Leaflet calls this function to build the content only when the popup is
+                // actually opened, instead of eagerly for every marker up front
                 const popup = self.popup_builder
-                    ? L.popup(self.popupOptions)
-                        .setLatLng([element.lat, element.lon])
-                        .setContent(self.popup_builder(element))
+                    ? function () { return self.popup_builder(element) }
                     : null
 
                 if (element.geojson) {
@@ -318,7 +318,7 @@ function map_factory() {
                             },
                             onEachFeature: function (feature, layer) {
                                 if (popup) {
-                                    layer.bindPopup(popup)
+                                    layer.bindPopup(popup, self.popupOptions)
                                 }
                                 if (tooltip_content) {
                                     layer.bindTooltip(tooltip_content, tooltip_options)
